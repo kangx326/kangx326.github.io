@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'sha256-A5rnX0SCG7mdJeHuyXMqZtM302fmwZ7HepbVXOuPOdw=' https://accounts.google.com/gsi/client https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https://accounts.google.com; frame-src 'self' https://accounts.google.com https://docs.google.com https://drive.google.com; worker-src blob:; connect-src 'self' https://accounts.google.com https://www.googleapis.com https://content.googleapis.com https://apis.google.com">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'sha256-CWaO0fKNaGtkabyF0HKwQP+Xh7JkNf5HNtYHOv+iZyA=' https://accounts.google.com/gsi/client https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https://accounts.google.com; frame-src 'self' https://accounts.google.com https://docs.google.com https://drive.google.com; worker-src blob:; connect-src 'self' https://accounts.google.com https://www.googleapis.com https://content.googleapis.com https://apis.google.com">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin">
 <link rel="icon" href="data:,">
@@ -142,6 +142,16 @@ footer{flex-wrap:wrap}
 }
 .entries .row>div:last-child{margin-left:0}
 #viewer #downloadHtml{min-width:110px}
+#viewer.preparing:not([open]){display:block;pointer-events:none;opacity:0;position:fixed;inset:0;z-index:-1}
+#waiting{padding:28px;width:min(450px,92%);border:0;border-radius:18px;box-shadow:0 18px 70px #12204936}
+#waiting::backdrop{background:#17213e75;backdrop-filter:blur(4px)}
+.loadIcon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--soft);color:var(--blue)}
+#loadName{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:14px}
+#loadPercent{color:var(--blue);font-variant-numeric:tabular-nums;font-size:20px}
+#loadBar{appearance:none;width:100%;height:9px;margin:15px 0 12px;border:0;border-radius:10px;display:block;overflow:hidden}
+#loadBar::-webkit-progress-bar{background:#e8ebf9}
+#loadBar::-webkit-progress-value{background:linear-gradient(100deg,#4854dc,#368ada);border-radius:10px;transition:width .12s}
+#cancelWait{font-size:13px}
 </style>
 </head>
 <body>
@@ -163,7 +173,7 @@ footer{flex-wrap:wrap}
 <main>
   <div id="home">
     <h1>分享交互式 HTML 报告</h1>
-    <p class="lead">拖入文件即可预览。分享时自动加密，只有获授权的收件人能通过链接查看。</p>
+    <p class="lead">在浏览器中自动压缩和加密，只有获授权的收件人能通过链接查看。</p>
     <div class="desk">
     <section id="drop">
       <svg class="art" viewBox="0 0 200 135" aria-hidden="true">
@@ -190,7 +200,7 @@ footer{flex-wrap:wrap}
     <section class="output">
       <div class="row"><h2>报告预览与分享</h2><span id="state" role="status">等待文件</span></div>
       <div class="entries">
-        <div class="row"><svg><use href="#eye"/></svg><div>完整预览<small id="previewHint">自动载入图片、视频和正文</small></div></div>
+        <div class="row"><svg><use href="#eye"/></svg><div>完整预览<small id="previewHint">完整加载后自动打开</small></div></div>
         <div class="row"><svg><use href="#shield"/></svg><div>端到端加密<small id="target">保存到 Google Drive，默认仅自己可见</small></div></div>
       </div>
       <div class="actions">
@@ -240,6 +250,12 @@ footer{flex-wrap:wrap}
   <p id="configError" role="alert"></p>
   <div class="row"><button id="forget">清除本地设置</button><button id="apply" class="primary">保存设置</button></div>
 </dialog>
+<dialog id="waiting" aria-labelledby="loadTitle">
+ <div class="row"><span class="loadIcon"><svg><use href="#code"/></svg></span><h2 id="loadTitle">正在准备预览</h2><b id="loadPercent">0%</b></div>
+ <p id="loadName"></p>
+ <progress id="loadBar" max="100" value="0" aria-label="预览加载进度"></progress>
+ <div class="row"><small id="phase" role="status"></small><button id="cancelWait" class="plain">取消</button></div>
+</dialog>
 <dialog id="viewer"><div class="row"><span id="previewName"></span><span id="meter" role="status"></span>
 <button id="downloadHtml" title="下载未加密的 HTML，可能包含脚本。仅打开可信来源的文件"><svg><use href="#down"/></svg>下载 HTML</button>
 <button id="closePreview">退出预览</button></div>
@@ -276,7 +292,7 @@ async function zipSite(index, assets) {
     const name=utf8.encode(entry.path);
     const h=new DataView(new ArrayBuffer(30)), d=new DataView(new ArrayBuffer(46));
     const size=entry.blob.size;
-    let payload=entry.blob, method=0;
+    let payload=entry.packed||entry.blob, method=entry.packed?8:0;
     if((entry===index || entry.compress) && !entry.store && size<32*MiB && typeof CompressionStream!=='undefined'){
       try {
         const stream=payload.stream().pipeThrough(new CompressionStream('deflate-raw'));
@@ -323,7 +339,7 @@ function decode(value) {
 const videoCode=/const\s+str\s*=\s*atob\(d\[kind\]\.video\)\s*,\s*arr\s*=\s*new Uint8Array\(str\.length\);?\s*for\s*\(let i=0;i<str\.length;i\+\+\)\s*arr\[i\]=str\.charCodeAt\(i\);?\s*v\.src\s*=\s*URL\.createObjectURL\(new Blob\(\[arr\],\s*\{type:\s*['"]video\/mp4['"]\}\)\)/g;
 const pictureCode=/(\.src\s*=\s*)['"]data:image\/webp;base64,['"]\s*\+\s*(crop\[2\]|f\.ctrl\b|f\.cloud\b)/g;
 function comparison(text, mark) {
-  const tag=/<script\b[^>]{0,512}\btype\s*=\s*["']application\/json["'][^>]*>/i.exec(text);
+  const tag=/\x3cscript\b[^>]{0,512}\btype\s*=\s*["']application\/json["'][^>]*>/i.exec(text);
   if (!tag) return null;
   const start=tag.index+tag[0].length, end=text.indexOf('<\/script>',start);
   if(end<0) return null;
@@ -458,7 +474,7 @@ async function processFile(file,large=null){
   if(/<base\b[^>]*\bhref\s*=/i.test(text)) throw Error('页面指定了 base 地址，无法保证相对路径正确。请移除 base 并使用自包含 HTML。');
   progress(10,'正在识别媒体和页面结构');
   const mark='__hl'+crypto.getRandomValues(new Uint32Array(2)).join('')+'_';
-  const parsed=comparison(text,mark)||ordinary(text,mark);
+  const parsed=large?.comparison?.(text,mark)||comparison(text,mark)||ordinary(text,mark);
   const {entries}=parsed;
   // A streaming caller can defer large Base64 values until the parser confirms
   // their context. Never publish an unrecognized placeholder.
@@ -507,7 +523,19 @@ async function processFile(file,large=null){
   const index={path:'index.html',blob:new Blob([raw],{type:'text/html;charset=utf-8'}),crc:crc32(raw)};
   const external=/<(?:script|img|source|video|audio|iframe|link)\b[^>]*?\s(?:src|href|poster)\s*=\s*["']?(?!data:|assets\/hl-|blob:|#|[\s"'])[^\s>"']/i.test(html);
   progress(92,restore?'正在整理报告':'正在生成 ZIP');
-  const zip=await zipSite(index,restore?[...assets,restore]:assets);
+  let transfer=assets;
+  if(large?.compressEntry){
+    transfer=assets.slice();
+    let next=0;
+    async function compress(){
+      while(next<assets.length){
+        const i=next++;
+        if(assets[i].blob.size>=256*1024)transfer[i]=await large.compressEntry(assets[i]);
+      }
+    }
+    await Promise.all([compress(),compress()]);
+  }
+  const zip=await zipSite(index,restore?[...transfer,restore]:transfer);
   postMessage({type:'ready',index:index.blob,assets,indexCRC:index.crc,zip,
     counts,duplicates:done-assets.length,skipped:(parsed.skipped||0)+invalid,external,comparison:!!parsed.comparison});
 }
@@ -523,12 +551,13 @@ function updateCRC(n,b){
  for(let i=0;i<b.length;i++)n=(n>>>8)^crcTable[(n^b[i])&255];
  return n;
 }
-async function extractSpan(file,{start,end},mime){
+async function extractSpan(file,{start,end},mime,readText){
  const parts=[],digests=[];
  let carry='',crc=-1;
  for(let pos=start;pos<end;pos+=chunkSize){
   const stop=Math.min(end,pos+chunkSize);
-  const text=carry+(await file.slice(pos,stop).text()).replace(/[\r\n\t ]/g,'');
+  const raw=await readText(pos,stop);
+  const text=carry+(/[\r\n\t ]/.test(raw)?raw.replace(/[\r\n\t ]/g,''):raw);
   const cut=stop===end?text.length:text.length-text.length%4;
   if(stop<end&&text.slice(0,cut).includes('='))throw Error();
   carry=text.slice(cut);
@@ -541,37 +570,62 @@ async function extractSpan(file,{start,end},mime){
  if(!blob.size)throw Error();
  return {blob,crc:(crc^-1)>>>0,digest:digests.length?digests.join('/'):String(start)};
 }
-// Keep the original as a standard, uncompressed index.html. The sidecar
-// supplies safe UTF-8 boundaries and an independent CRC per on-demand slice.
+// Try compression only when a representative sample predicts useful savings.
+// Raw deflate is native to Chrome and runs off the UI thread. Keep source
+// blobs unchanged for local playback and the original HTML download.
+async function deflate(blob){
+ if(typeof CompressionStream==='undefined'||typeof DecompressionStream==='undefined')return null;
+ try{
+  const stream=blob.stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return await new Response(stream).blob();
+ }catch{return null}
+}
+async function compressEntry(entry){
+ const blob=entry.blob;
+ if(blob.size<256*1024)return entry;
+ const start=Math.floor(blob.size/2);
+ const sample=blob.slice(start,start+65536);
+ const trial=await deflate(sample);
+ if(!trial||trial.size>=sample.size*.94)return entry;
+ const packed=await deflate(blob);
+ return packed&&packed.size<blob.size*.98?{...entry,packed}:entry;
+}
+// Encoding each UTF-8 section independently lets a viewer inflate the first
+// screen without waiting for the end, and bounds the decoder's working set.
 async function paged(file){
- const decoder=new TextDecoder('utf-8',{fatal:true}), records=[];
- let running=-1,html=false,tail='',segmentCRC=-1,segmentSize=0;
- for(let offset=0;offset<file.size;offset+=chunkSize){
-  const bytes=new Uint8Array(await file.slice(offset,offset+chunkSize).arrayBuffer());
-  let text;
-  try{text=tail+decoder.decode(bytes,{stream:offset+bytes.length<file.size})}
-  catch{throw Error('无法读取文件，请使用 UTF-8 编码的 HTML。')}
-  html ||= /<(?:!doctype\s+html|[a-z][\w:-]*[\s/>])/i.test(text);
-  if(/<base\b[^>]*\bhref\s*=/i.test(text))throw Error('请移除 base 地址并使用自包含的 HTML。');
-  tail=text.slice(-512);
-  running=updateCRC(running,bytes);
-  // Continue partial segments across the worker's I/O boundaries.
-  for(let i=0;i<bytes.length;i++){
-   if(segmentSize>=256*1024 && (bytes[i]&192)!==128){
-    records.push([offset+i,(segmentCRC^-1)>>>0]);
-    segmentSize=0;segmentCRC=-1;
-   }
-   segmentCRC=(segmentCRC>>>8)^crcTable[(segmentCRC^bytes[i])&255];
-   segmentSize++;
-  }
-  progress(30+Math.floor(60*(offset+bytes.length)/file.size),'正在优化长文预览');
+ const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true});
+ let html=false,tail='',offset=0;
+ const entries=[],pending=[];
+ async function add(raw,i){
+  const blob=new Blob([raw]),packed=await deflate(blob);
+  const path=i?'pages/'+String(i).padStart(4,'0')+'.html':'index.html';
+  entries[i]={path,blob,store:true,crc:(updateCRC(-1,raw)^-1)>>>0,
+   packed:packed&&packed.size<raw.length?packed:null};
  }
+ while(offset<file.size){
+  const bytes=new Uint8Array(await file.slice(offset,offset+chunkSize+3).arrayBuffer());
+  let pos=0;
+  while(pos<bytes.length){
+   let to=Math.min(pos+256*1024,bytes.length);
+   if(offset+to<file.size&&to+3>bytes.length)break;
+   while(to<bytes.length&&(bytes[to]&192)===128)to++;
+   const raw=bytes.subarray(pos,to);
+   let text;
+   try{text=tail+decoder.decode(raw)}catch{throw Error('请使用 UTF-8 编码的 HTML。')}
+   html ||= /<(?:!doctype\s+html|[a-z][\w:-]*[\s/>])/i.test(text);
+   if(/<base\b[^>]*\bhref\s*=/i.test(text))throw Error('请移除 base 地址并使用自包含的 HTML。');
+   tail=text.slice(-512);
+   const i=entries.length;entries.push(null);
+   pending.push(add(raw,i));pos=to;
+   if(pending.length===6)await Promise.all(pending.splice(0));
+  }
+  if(!pos)throw Error('无法读取 HTML。');
+  offset+=pos;
+  progress(10+Math.floor(85*offset/file.size),'正在压缩长文 · '+entries.length+' 段');
+ }
+ await Promise.all(pending);
  if(!html)throw Error('没有识别到 HTML 标签，请检查文件内容。');
- records.push([file.size,(segmentCRC^-1)>>>0]);
- const raw=new Uint8Array(8*records.length),view=new DataView(raw.buffer);
- records.forEach(([end,crc],i)=>{view.setUint32(i*8,end,true);view.setUint32(i*8+4,crc,true)});
- const index={path:'index.html',blob:file,store:true,crc:(running^-1)>>>0};
- const zip=await zipSite(index,[{path:'preview.crc',blob:new Blob([raw]),crc:crc32(raw)}]);
+ const zip=await zipSite(entries[0],entries.slice(1));
  postMessage({type:'ready',paged:true,zip});
 }
 // The encrypted reconstruction recipe stores original markup, never a
@@ -590,9 +644,34 @@ function restore(text,entries,refs){
  if(data.byteLength>32*MiB)return null;
  return {path:'source.json',blob:new Blob([data]),compress:true,crc:updateCRC(-1,data)^-1};
 }
+// Some comparison reports contain three JSON datasets and two independently
+// reviewed scripts. Only transform their media; the frame enforces the hashes.
+function multiComparison(text,mark){
+ if(!text.includes('\x3cscript id="payload" type="application/json">')||
+    !text.includes('\x3cscript id="slowData" type="application/json">')||
+    !text.includes('\x3cscript id="longData" type="application/json">'))return null;
+ const entries=new Map(),parts=[];
+ let cursor=0;
+ for(const m of text.matchAll(/\x3cscript id="(?:payload|slowData|longData)" type="application\/json">/g)){
+  const start=m.index+m[0].length,end=text.indexOf('<\/script>',start);
+  if(end<0)return null;
+  for(const hit of text.slice(start,end).matchAll(/"([a-zA-Z0-9+/]{24,}={0,2})"/g)){
+   const val=hit[1],sig=atob(val.slice(0,24));
+   const mime=sig.startsWith('RIFF')&&sig.slice(8,12)==='WEBP'?'image/webp':sig.slice(4,8)==='ftyp'?'video/mp4':'';
+   if(!mime)continue;
+   const lo=start+hit.index+1,hi=lo+val.length,token=mark+entries.size+'_';
+   entries.set(token,{lo,hi,mime});parts.push(text.slice(cursor,lo),token);cursor=hi;
+  }
+ }
+ parts.push(text.slice(cursor));
+ const html=parts.join('').replace("if(v.src.startsWith('blob:'))URL.revokeObjectURL(v.src)",'')
+  .replace(videoCode,'v.src=d[kind].video').replace(pictureCode,'$1$2')
+  .replace("return 'data:image/webp;base64,'+d.images[key]","return d.images[key]");
+ return {html,entries,comparison:true};
+}
 async function packDrive(file){
  if(file.size>inputLimit)throw Error('HTML 文件超过 500 MiB。');
- if(file.size<=parseLimit)return processFile(file,{preserveBOM:true,restore,marker:'',spans:new Map()});
+ if(file.size<=parseLimit)return processFile(file,{preserveBOM:true,restore,compressEntry,comparison:multiComparison,marker:'',spans:new Map()});
  const spans=new Map(),parts=[];
  const marker=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('');
  let start=-1,previous=0,kept=0,head='';
@@ -606,7 +685,7 @@ async function packDrive(file){
      continue;
     }
     const end=offset+i;
-    if(end-start>=4096 && head.length===24 && (c===34||c===39||c===41||c===62||c===44)){
+    if(end-start>=4096 && head.length===24 && !head.startsWith('d09GM') && (c===34||c===39||c===41||c===62||c===44)){
      if(spans.size>=9999)return paged(file);
      const value=head+marker+String(spans.size).padStart(8,'0');
      spans.set(value,{start,end});
@@ -624,8 +703,17 @@ async function packDrive(file){
  parts.push(file.slice(previous));
  const compact=new Blob(parts);
  if(compact.size>parseLimit)return paged(file);
- return processFile(compact,{preserveBOM:true,restore,marker,spans,fallback:()=>paged(file),async extract(key,mime){
-  const media=await extractSpan(file,spans.get(key),mime);
+ let base=0,windowBytes=new Uint8Array(0);
+ const decoder=new TextDecoder();
+ async function readText(lo,hi){
+  if(hi-lo>256*1024)return file.slice(lo,hi).text();
+  if(lo<base||hi>base+windowBytes.length){
+   base=lo;windowBytes=new Uint8Array(await file.slice(base,base+chunkSize).arrayBuffer());
+  }
+  return decoder.decode(windowBytes.subarray(lo-base,hi-base));
+ }
+ return processFile(compact,{preserveBOM:true,restore,compressEntry,comparison:multiComparison,marker,spans,fallback:()=>paged(file),async extract(key,mime){
+  const media=await extractSpan(file,spans.get(key),mime,readText);
   spans.delete(key);
   return media;
  }});
@@ -680,7 +768,7 @@ async function openZip(size,range){
   footer.getUint16(20,true)===0&&start+len===size-22);
  const cd=await range(start,start+len);
  const dir=new DataView(cd.buffer,cd.byteOffset,cd.length), files=new Map(),entries=[];
- let cursor=0,next=0;
+ let cursor=0,next=0,expanded=0,paged=false;
  for(let i=0;i<count;i++){
   const u=k=>dir.getUint32(cursor+k,true),v=k=>dir.getUint16(cursor+k,true);
   check(cursor+46<=len&&u(0)===0x02014b50&&v(8)===0&&!v(30)&&!v(32)&&!v(34));
@@ -693,15 +781,21 @@ async function openZip(size,range){
    check(name==='index.html'&&raw>0&&[0,8].includes(method));
    if(raw>16*MiB)check(method===0&&raw<=HTML_MAX&&count===2,'大型入口需要分段索引，请使用新版 HTMLink 重新打包原 HTML。');
    else check(length<=16*MiB);
+  }else if(paged||(i===1&&name==='pages/0001.html')){
+   paged=true;
+   check(count<=2000&&name==='pages/'+String(i).padStart(4,'0')+'.html');
+   check([0,8].includes(method)&&length<=raw&&raw>0&&raw<=PAGE+3);
   }else if(entries[0].raw>16*MiB){
    check(name==='preview.crc'&&method===0&&raw>0&&raw%8===0&&raw<=8*Math.ceil(entries[0].raw/PAGE));
   }else if(i===count-1&&name==='source.json'){
    check([0,8].includes(method)&&length<=32*MiB&&raw>0&&raw<=32*MiB);
   }else{
    check(i<=9999);
-   check(/^assets\/hl-\d{5}\.[a-z0-9]+$/.test(name)&&Object.hasOwn(mime,ext)&&method===0);
+   check(/^assets\/hl-\d{5}\.[a-z0-9]+$/.test(name)&&Object.hasOwn(mime,ext)&&[0,8].includes(method)&&length<=raw);
    check(raw<=HTML_MAX,name+' 超过单个媒体 500 MiB 上限。');
   }
+  expanded+=raw;
+  check(expanded<=MAX,'解压后的报告超过 512 MiB。');
   if(method===0)check(length===raw);
   next=offset+30+nameLen+length;
   check(next<=start);
@@ -711,11 +805,12 @@ async function openZip(size,range){
  }
  check(next===start&&cursor===len);
  // Group neighboring small images, but never prefetch another video.
+ if(paged)check(expanded<=HTML_MAX&&entries.every((e,i)=>e.raw<=PAGE+3&&(i===count-1||e.raw>=PAGE)));
  const blocks=new Map();
  for(let i=0;i<count;){
   let j=i+1;
-  if(entries[i].type?.startsWith('image/')){
-   while(j<count&&entries[j].type?.startsWith('image/')&&entries[j].end-entries[i].offset<=MiB)j++;
+  if(paged||entries[i].type?.startsWith('image/')){
+   while(j<count&&(paged||entries[j].type?.startsWith('image/'))&&entries[j].end-entries[i].offset<=MiB)j++;
   }
   for(let k=i;k<j;k++)entries[k].group={start:entries[i].offset,end:entries[j-1].end};
   i=j;
@@ -751,23 +846,39 @@ async function openZip(size,range){
   const e=files.get(name);check(!!e);
   const split=e.length>16*MiB;
   let bytes=await header(e,split);
-  if(split){
+  if(split||e.raw>16*MiB){
+   let pos=e.end-e.length;
+   const encoded=split?new ReadableStream({async pull(c){
+    const end=Math.min(e.end,pos+4*MiB);
+    c.enqueue(await range(pos,end));pos=end;if(pos===e.end)c.close();
+   }}):new Blob([bytes]).stream();
+   const reader=(e.method===8?encoded.pipeThrough(new DecompressionStream('deflate-raw')):encoded).getReader();
    const parts=[];
-   let sum=0;
-   for(let offset=e.end-e.length;offset<e.end;offset+=8*MiB){
-    const piece=await range(offset,Math.min(offset+8*MiB,e.end));
-    sum=crc(piece,sum);parts.push(new Blob([piece]));
-   }
-   if(e.method===8){
-    const raw=await bounded(new Blob(parts).stream().pipeThrough(new DecompressionStream('deflate-raw')),e.raw);
-    check(crc(raw)===e.crc);return new Blob([raw]);
-   }
-   check(sum===e.crc,'媒体校验失败，请检查文件是否在查看时被替换。');
-   return new Blob(parts,{type:e.type});
+   let sum=0,written=0,queued=[],n=0;
+   try{
+    while(true){
+     const {done,value}=await reader.read();if(done)break;
+     written+=value.length;check(written<=e.raw,'解压大小超出声明值。');
+     sum=crc(value,sum);queued.push(value);n+=value.length;
+     if(n>=MiB){parts.push(new Blob(queued));queued=[];n=0}
+    }
+   }finally{await reader.cancel().catch(()=>{})}
+   if(queued.length)parts.push(new Blob(queued));
+   check(written===e.raw&&sum===e.crc,'媒体校验失败，请检查文件是否在查看时被替换。');
+   return new Blob(parts,{type:e.type||'text/html;charset=utf-8'});
   }
   if(e.method===8)bytes=await bounded(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')),e.raw);
   check(crc(bytes)===e.crc,'报告校验失败，请检查文件是否在查看时被替换。');
   return new Blob([bytes],{type:e.type||'text/html;charset=utf-8'});
+ }
+ if(paged){
+  return {index:{size:expanded},count:0,has:()=>false,pages:entries.length,
+   async page(n){check(Number.isInteger(n)&&n>=0&&n<entries.length);return decode(new Uint8Array(await (await read(entries[n].name)).arrayBuffer()))},
+   async original(){
+    const parts=[];
+    for(let i=0;i<entries.length;i+=6)parts.push(...await Promise.all(entries.slice(i,i+6).map(e=>read(e.name))));
+    return new Blob(parts,{type:'text/html;charset=utf-8'});
+   }};
  }
  if(entries[0].raw>16*MiB){
   const e=entries[0];
@@ -781,7 +892,7 @@ async function openZip(size,range){
    pages.push({from,to,sum:table.getUint32(i+4,true)});from=to;
   }
   check(from===e.raw);
-  return {original:()=>read('index.html'),index:{size:e.raw},count:0,has:()=>false,pages:pages.length,async page(n){
+  return {legacyPaged:true,original:()=>read('index.html'),index:{size:e.raw},count:0,has:()=>false,pages:pages.length,async page(n){
    check(Number.isInteger(n)&&n>=0&&n<pages.length);
    const {from,to,sum}=pages[n],base=e.end-e.raw;
    const piece=await range(base+from,base+to);
@@ -794,15 +905,15 @@ async function openZip(size,range){
   bytes:name=>files.get(name)?.raw,has:name=>name.startsWith('assets/')&&files.has(name),read,count:paths.length};
 }
 
-// HTMLink v1. Every upload has a fresh, independent 256-bit link secret.
+// HTMLink v2. Every upload has a fresh, independent 256-bit link secret.
 // Header: magic[8], IV prefix[8], AES-GCM(metadata padded to 4064 bytes), tag[16].
-// Data: 16 KiB plaintext records with individual 16-byte tags, no final padding.
+// Data: 256 KiB plaintext records with individual 16-byte tags, no final padding.
 // All integers are big endian. Index 0 is the header, 1..N are data records.
-const MAGIC=new TextEncoder().encode('HTMLINK1'), HEADER=4096, BLOCK=16384, TAG=16;
-const RECORD=BLOCK+TAG, SEALED_MAX=sealedSize(MAX), BATCH=4*MiB/BLOCK;
+const MAGIC=new TextEncoder().encode('HTMLINK2'), HEADER=4096, BLOCK=256*1024, TAG=16;
+const RECORD=BLOCK+TAG, SEALED_MAX=sealedSize(MAX,16384), BATCH=4*MiB/BLOCK, UPLOAD=16*MiB;
 const badSeal='解密校验失败。链接密钥不匹配，或报告已更改。请使用发送者提供的完整链接。';
 const lostKey='此浏览器没有这份报告的密钥。请打开完整的 HTMLink 分享链接，单独的 Drive 文件无法解密。';
-function sealedSize(n){return HEADER+n+Math.ceil(n/BLOCK)*TAG}
+function sealedSize(n,block=BLOCK){return HEADER+n+Math.ceil(n/block)*TAG}
 function encodeSecret(bytes){
  return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
@@ -812,7 +923,7 @@ function decodeSecret(value){
  check(bytes.length===32&&encodeSecret(bytes)===value,badSeal);
  return bytes;
 }
-function sealedMagic(b){return MAGIC.every((v,i)=>b[i]===v)}
+function sealedMagic(b){return MAGIC.every((v,i)=>b[i]===v||(i===7&&b[i]===49))}
 function requireCrypto(){
  check(globalThis.crypto?.subtle,'当前浏览器无法安全加解密。请在 HTTPS 上使用新版浏览器，不会上传明文。');
 }
@@ -853,16 +964,17 @@ async function sealReport(zip,name){
    pending=new Blob([pending,...await Promise.all(parts)]);
   }
  }
- let preparing;
+ let preparing=prepare(Math.min(total,UPLOAD));
+ preparing.catch(()=>{});
  async function slice(lo,hi){
   if(preparing)await preparing;
-  check(start<=lo&&lo<=start+pending.size&&lo<hi&&hi<=total&&hi-lo<=8*MiB);
+  check(start<=lo&&lo<=start+pending.size&&lo<hi&&hi<=total&&hi-lo<=UPLOAD);
   pending=pending.slice(lo-start);start=lo;
   await prepare(hi);
   const body=pending.slice(0,hi-lo,'application/octet-stream');
   // Encrypt the next part concurrently with the network PUT. Do not discard
   // any outstanding bytes until Drive acknowledges them.
-  preparing=prepare(Math.min(total,hi+8*MiB));
+  preparing=prepare(Math.min(total,hi+UPLOAD));
   preparing.catch(()=>{});
   return body;
  }
@@ -876,51 +988,53 @@ async function unsealReport(total,range,secret){
  const h=await range(0,HEADER);
  check(h.length===HEADER&&sealedMagic(h),badSeal);
  const prefix=h.slice(0,16);
+ // The format byte is authenticated by the header tag before any payload read.
+ const blockSize=h[7]===49?16384:BLOCK,recordSize=blockSize+TAG,batch=4*MiB/blockSize;
  async function decrypt(index,data){
   try{return new Uint8Array(await crypto.subtle.decrypt(cipherParams(prefix,total,index),key,data))}
   catch{throw Error(badSeal)}
  }
  const meta=await decrypt(0,h.subarray(16)),dv=new DataView(meta.buffer);
  const length=dv.getUint32(0),n=dv.getUint16(4);
- check(length>=100&&length<=MAX&&total===sealedSize(length)&&n>0&&n<=meta.length-6,badSeal);
+ check(length>=100&&length<=MAX&&total===sealedSize(length,blockSize)&&n>0&&n<=meta.length-6,badSeal);
  const name=decode(meta.subarray(6,6+n));
  // Cache only verified blocks, coalesce contiguous misses, and share in-flight
  // requests. All offsets given to the ZIP parser are plaintext offsets.
  const cache=new Map(),inflight=new Map();
  function fetchGroup(first,stop){
-  const lo=HEADER+first*RECORD,hi=Math.min(total,HEADER+stop*RECORD);
+  const lo=HEADER+first*recordSize,hi=Math.min(total,HEADER+stop*recordSize);
   const job=(async()=>{
    const bytes=await range(lo,hi);
    check(bytes.length===hi-lo,badSeal);
    return Promise.all(Array.from({length:stop-first},(_,j)=>
-    decrypt(first+j+1,bytes.subarray(j*RECORD,(j+1)*RECORD))));
+    decrypt(first+j+1,bytes.subarray(j*recordSize,(j+1)*recordSize))));
   })();
   for(let i=first;i<stop;i++)inflight.set(i,{first,job});
   const clear=()=>{for(let i=first;i<stop;i++)inflight.delete(i)};
   job.then(blocks=>{
    clear();
    for(let i=first;i<stop;i++)cache.set(i,blocks[i-first]);
-   while(cache.size>8*MiB/BLOCK)cache.delete(cache.keys().next().value);
+   while(cache.size>8*MiB/blockSize)cache.delete(cache.keys().next().value);
   },clear);
  }
  async function read(lo,hi){
   check(Number.isSafeInteger(lo)&&Number.isSafeInteger(hi)&&lo>=0&&hi>lo&&hi<=length&&hi-lo<=17*MiB);
-  const out=new Uint8Array(hi-lo),stop=Math.ceil(hi/BLOCK);
-  for(let i=Math.floor(lo/BLOCK);i<stop;){
+  const out=new Uint8Array(hi-lo),stop=Math.ceil(hi/blockSize);
+  for(let i=Math.floor(lo/blockSize);i<stop;){
    let blocks;
    if(cache.has(i))blocks=[cache.get(i)];
    else{
     if(!inflight.has(i)){
      let j=i+1;
-     while(j<stop&&j-i<BATCH&&!cache.has(j)&&!inflight.has(j))j++;
+     while(j<stop&&j-i<batch&&!cache.has(j)&&!inflight.has(j))j++;
      fetchGroup(i,j);
     }
     const {job,first}=inflight.get(i);
     blocks=(await job).slice(i-first,stop-first);
    }
    for(const block of blocks){
-    const pos=i++*BLOCK;
-    check(block.length===Math.min(BLOCK,length-pos),badSeal);
+    const pos=i++*blockSize;
+    check(block.length===Math.min(blockSize,length-pos),badSeal);
     out.set(block.subarray(Math.max(0,lo-pos),Math.min(block.length,hi-pos)),Math.max(0,pos-lo));
    }
   }
@@ -980,7 +1094,92 @@ function clearSessionKeys(){
  memoryKeys.clear();
 }
 
-let closeSession=null;
+let closeSession=null,waiting=null;
+function beginPreview(name){
+ const controller=new AbortController();
+ waiting=controller;
+ $('loadName').textContent=name;
+ $('loadBar').value=0;
+ previewProgress(controller,0,'正在准备文件');
+ $('waiting').showModal();
+ return controller;
+}
+function previewProgress(controller,value,label){
+ if(waiting!==controller||controller.signal.aborted)return;
+ const n=Math.max(Math.floor(value),$('loadBar').value);
+ $('loadBar').value=n;$('loadPercent').textContent=n+'%';
+ $('phase').textContent=label;
+}
+function endWait(controller){
+ if(waiting!==controller)return;
+ waiting=null;$('waiting').close();
+}
+function cancelWait(){
+ if(!waiting)return;
+ const controller=waiting;
+ endWait(controller);
+ controller.abort();
+ $('remoteHint').textContent='已取消预览。';
+ say('已取消预览。');
+}
+$('cancelWait').onclick=cancelWait;
+$('waiting').oncancel=e=>{e.preventDefault();cancelWait()};
+
+// Legacy unsplit reports can contain a reviewed comparison layout split
+// across hundreds of pieces. Rebuild in a local worker, never re-upload.
+async function restoreLayout(source,controller){
+ if(!source.legacyPaged)return source;
+ const original=await source.original();
+ await source.complete;
+ controller.signal.throwIfAborted();
+ const probe=await original.slice(0,4*MiB).text();
+ if(!probe.includes('<script id="payload" type="application/json">'))return source;
+ const url=URL.createObjectURL(new Blob([$('worker-code').textContent],{type:'text/javascript'}));
+ const w=new Worker(url);
+ try{
+  const data=await new Promise((resolve,reject)=>{
+   controller.signal.addEventListener('abort',()=>reject(controller.signal.reason),{once:true});
+   w.onerror=()=>reject(Error('无法重建旧版预览。'));
+   w.onmessage=({data})=>{
+    if(data.type==='progress')previewProgress(controller,78+data.value*.16,'正在恢复旧报告的图像与视频');
+    else if(data.type==='error')reject(Error(data.message));else resolve(data);
+   };
+   w.postMessage(original);
+  });
+  if(data.paged)return source;
+  const files=new Map(data.assets.map(a=>[a.path,a.blob]));
+  return {index:data.index,local:original,has:path=>files.has(path),read:async path=>files.get(path)};
+ }finally{w.terminate();URL.revokeObjectURL(url)}
+}
+async function prepareContents(src,controller){
+ const signal=controller.signal;
+ signal.throwIfAborted();
+ // Assemble available media while later requests are still in flight.
+ // Neither phase alone is sufficient to open the preview.
+ if(src.legacyPaged)return restoreLayout(src,controller);
+ if(src.pages&&src.original&&!src.local){
+  const [original]=await Promise.all([src.original(),src.complete]);
+  return {...src,local:original};
+ }
+ if(!src.paths?.length){await src.complete;return src}
+ let transferred=!src.complete;
+ const transfer=Promise.resolve(src.complete).then(()=>{
+  transferred=true;
+  previewProgress(controller,77,'正在校验与解压');
+ });
+ const files=new Map();
+ let next=0;
+ async function worker(){
+  while(next<src.paths.length){
+   signal.throwIfAborted();
+   const path=src.paths[next++];
+   files.set(path,await src.read(path));
+   if(transferred)previewProgress(controller,77+17*files.size/src.paths.length,'正在准备媒体 · '+files.size+' / '+src.paths.length);
+  }
+ }
+ await Promise.all([transfer,...Array.from({length:4},worker)]);
+ return {...src,read:async path=>files.get(path)};
+}
 // Export self-contained markup in small, three-byte-aligned batches. New
 // reports use the pre-transformation template, old packages inline data URLs.
 async function htmlFile(source,read,progress){
@@ -1027,6 +1226,9 @@ async function htmlFile(source,read,progress){
  return new Blob(blobs,{type:'text/html;charset=utf-8'});
 }
 async function showReport(source,name,remote=false,controller=null){
+ source=await prepareContents(source,controller);
+ controller.signal.throwIfAborted();
+ previewProgress(controller,95,'正在渲染页面与首帧');
  const viewer=$('viewer'),button=$('downloadHtml'),status=$('viewState'),meter=$('meter');
  const iframe=document.createElement('iframe');
  const channel=new MessageChannel(),port=channel.port1;
@@ -1037,7 +1239,7 @@ async function showReport(source,name,remote=false,controller=null){
   return media.get(path);
  };
  $('previewName').textContent=name;
- meter.textContent=remote?'正在载入全文':'本地预览';
+ meter.textContent=remote?'已载入全文':'本地预览';
  status.hidden=false;status.textContent='正在打开报告…';
  button.textContent='下载 HTML';button.disabled=false;
  button.onclick=async()=>{
@@ -1053,22 +1255,33 @@ async function showReport(source,name,remote=false,controller=null){
   }catch(e){if(!closed)meter.textContent='下载失败 · '+e.message}
   finally{if(!closed){button.textContent='下载 HTML';button.disabled=false}}
  };
- closeSession=()=>{
-  closed=true;controller?.abort();port.close();iframe.remove();
+ let timer;
+ const cleanup=()=>{
+  if(closed)return;
+  closed=true;clearTimeout(timer);controller.signal.removeEventListener('abort',cleanup);
+  port.close();iframe.remove();viewer.classList.remove('preparing');
   button.onclick=null;status.hidden=true;media.clear();
+  if(closeSession===cleanup)closeSession=null;
  };
+ closeSession=cleanup;
+ controller.signal.addEventListener('abort',cleanup,{once:true});
  function fail(e){
   if(closed||failed)return;
-  failed=true;controller?.abort();
-  status.hidden=false;status.textContent=e.message||'报告加载失败。';
-  iframe.hidden=true;meter.textContent='预览失败';
+  failed=true;
+  endWait(controller);cleanup();
+  if(viewer.open)viewer.close();
+  say(e.message||'报告加载失败，请重试。',true);
  }
- viewer.showModal();
- if(source.complete)source.complete.then(()=>{
-  if(!closed&&!failed)meter.textContent='已载入全文';
- },fail);
+ function reveal(){
+  if(closed||failed||viewer.open||waiting!==controller)return;
+  clearTimeout(timer);status.hidden=true;
+  previewProgress(controller,100,'已准备好');
+  endWait(controller);viewer.classList.remove('preparing');viewer.showModal();
+ }
+ timer=setTimeout(()=>fail(Error('预览超时，请检查媒体格式并重试。')),90000);
+ viewer.classList.add('preparing');
  iframe.title='隔离报告预览';iframe.referrerPolicy='no-referrer';
- iframe.sandbox='allow-scripts';iframe.src='./viewer.html?v=3';
+ iframe.sandbox='allow-scripts';iframe.src='./viewer.html?v=4';
  const queue=[];let active=0;
  function pump(){
   while(!closed&&active<6&&queue.length){
@@ -1080,8 +1293,8 @@ async function showReport(source,name,remote=false,controller=null){
  }
  port.onmessage=({data:path})=>{
   if(closed)return;
-  if(path==='render-error')return fail(Error('报告结构超出安全预览范围，可下载 HTML。'));
-  if(path==='ready'){if(!failed)status.hidden=true;return}
+  if(path==='render-error')return fail(Error('报告结构超出安全预览范围。'));
+  if(path==='ready'){reveal();return}
   if(source.pages){
    if(!Number.isInteger(path)||path<0||path>=source.pages)return;
    source.page(path).then(text=>{if(!closed)port.postMessage({n:path,text})}).catch(fail);
@@ -1180,12 +1393,12 @@ async function uploadEncrypted(payload,progress){
  const res=await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,capabilities(canShare)',{
   method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/octet-stream',
    'X-Upload-Content-Length':String(payload.size)},
-  body:JSON.stringify({name:payload.cloudName,mimeType:'application/octet-stream',appProperties:{htmlink:'sealed-v1'}})});
+  body:JSON.stringify({name:payload.cloudName,mimeType:'application/octet-stream',appProperties:{htmlink:'sealed-v2'}})});
  const session=res.headers.get('location');
  check(session&&new URL(session).origin==='https://www.googleapis.com'&&new URL(session).pathname==='/upload/drive/v3/files','没有可用的 Drive 上传会话。');
  let offset=0,probe=false,retries=0;
  while(offset<payload.size){
-  const end=Math.min(offset+8*MiB,payload.size);
+  const end=Math.min(offset+UPLOAD,payload.size);
   const range=probe?'*/'+payload.size:offset+'-'+(end-1)+'/'+payload.size;
   const body=probe?new Blob([]):await payload.slice(offset,end);
   let r;
@@ -1259,8 +1472,7 @@ async function remoteSource(file,controller,provided,expectSealed){
  const progress=()=>{
   if(controller.signal.aborted)return;
   const line=size(downloaded)+' / '+size(total);
-  if($('viewer').open)$('meter').textContent=line;
-  else $('remoteHint').textContent='正在读取报告 · '+line;
+  previewProgress(controller,76*downloaded/total,downloaded===total?'正在解压并校验报告':'读取并校验 · '+line);
  };
  progress();
  check(Number.isSafeInteger(total)&&total>=100&&total<=SEALED_MAX,'报告包大小超出范围。');
@@ -1284,7 +1496,7 @@ async function remoteSource(file,controller,provided,expectSealed){
   }
  }
  // A sealed link never accepts a substituted unencrypted file.
- const sealed=expectSealed||!!provided||file.appProperties?.htmlink==='sealed-v1'||file.name.endsWith('.htmlink')||
+ const sealed=expectSealed||!!provided||['sealed-v1','sealed-v2'].includes(file.appProperties?.htmlink)||file.name.endsWith('.htmlink')||
   sealedMagic(await range(0,8));
  if(!sealed){
   const source=await fullSource(total,range,controller);
@@ -1359,7 +1571,7 @@ function reset(){
  $('state').textContent='等待文件';$('state').className='';
  $('name').textContent='拖入 HTML 文件';
  $('detail').textContent='HTML / HTM · 最大 500 MiB';
- $('previewHint').textContent='自动载入图片、视频和正文';
+ $('previewHint').textContent='完整加载后自动打开';
  $('choose').textContent='选择文件';
  $('target').textContent='保存到 Google Drive，默认仅自己可见';
  $('receipt').hidden=true;$('notice').hidden=true;$('recipient').value='';
@@ -1431,7 +1643,8 @@ function ready(data,file){
  $('detail').textContent=data.counts?['视频 '+data.counts.video,'图片 '+data.counts.image,'音频 '+data.counts.audio].join(' · '):'完整报告';
  $('state').textContent='已就绪';$('state').className='ready';
  $('choose').textContent='更换文件';$('progress').hidden=true;
- $('target').textContent='预计上传 '+size(sealedSize(data.zip.size))+' · 默认仅自己可见';
+ const bytes=sealedSize(data.zip.size),saving=Math.floor(100*(1-bytes/file.size));
+ $('target').textContent='上传 '+size(bytes)+(saving>0?' · 节省 '+saving+'% 流量':' · 默认仅自己可见');
  $('previewHint').textContent='可在预览页下载 HTML';
  $('notice').hidden=false;
  $('notice').textContent='预览仅运行已审核的交互脚本。下载的 HTML 是明文，可能包含脚本，请只打开可信文件。';
@@ -1462,6 +1675,7 @@ function select(file){
  w.onmessage=({data})=>{
   if(w!==worker)return;
   if(data.type==='progress'){
+   if(waiting&&!targetId)previewProgress(waiting,data.value*.76,data.label);
    $('progress').value=data.value;$('state').textContent=data.value+'%';$('detail').textContent=data.label;return;
   }
   if(data.type==='error')return fail(data.message);
@@ -1482,10 +1696,15 @@ window.ondragover=e=>{e.preventDefault();$('drop').classList.add('hover')};
 window.ondragleave=e=>{if(!e.relatedTarget)$('drop').classList.remove('hover')};
 window.ondrop=e=>{e.preventDefault();$('drop').classList.remove('hover');select(e.dataTransfer.files[0])};
 $('preview').onclick=async()=>{
- const pending=prepared;
+ const pending=prepared,controller=beginPreview(selection.name);
  if(!result){$('previewHint').textContent='准备好后将自动打开';$('preview').disabled=true}
- const data=await pending;
- if(data&&pending===prepared&&!$('viewer').open)await showReport(data.source,fileName);
+ try{
+  const data=await pending;
+  if(!data||waiting!==controller||pending!==prepared)return endWait(controller);
+  await showReport(data.source,fileName,false,controller);
+ }catch(e){
+  endWait(controller);if(!controller.signal.aborted)say(e.message,true);
+ }finally{updateLogin()}
 };
 const driveLink=id=>'https://drive.google.com/file/d/'+id+'/view';
 function receipt(file,secret,name,cached){
@@ -1555,7 +1774,7 @@ $('grant').onclick=()=>guarded(async()=>{
 async function view(id,offerPicker=false){
  await login();
  $('remoteHint').textContent='正在核对权限并打开报告…';
- const controller=new AbortController();
+ let controller;
  try{
   let file;
   try{file=await metadata(id)}
@@ -1567,17 +1786,21 @@ async function view(id,offerPicker=false){
    check(selected===id,'选择的文件与链接不一致。');
    file=await metadata(id);
   }
+  controller=beginPreview('Google Drive · '+size(Number(file.size)));
   const {source,name,secret}=await remoteSource(file,controller,route.secret,route.sealed);
+  controller.signal.throwIfAborted();$('loadName').textContent=name;
   const cached=secret&&await rememberKey(account,id,secret);
+  controller.signal.throwIfAborted();
   if(secret&&!cached)say('浏览器未能保存密钥，刷新或关闭页面后请通过原始分享链接打开。');
   $('remoteName').textContent=name;
   $('remoteHint').textContent=(secret?'端到端加密 · ':'旧版未加密 · ')+size(Number(file.size))+
-   '。正文和媒体自动加载。';
+   '。加载完成后自动打开。';
   if(targetId&&secret)$('remoteHint').textContent+=' 请保留包含密钥的原始链接。';
   if(!targetId)receipt(file,secret,name,cached);
   await showReport(source,name,true,controller);
  }catch(e){
-  controller.abort();
+  if(controller?.signal.aborted)return;
+  if(controller){endWait(controller);controller.abort()}
   $('remoteHint').textContent=e instanceof DriveError?'请核对账号与报告访问权限。':'未能打开报告，请查看下方提示。';throw e;
  }
 }

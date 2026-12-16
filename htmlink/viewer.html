@@ -1,10 +1,10 @@
-<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src blob:; media-src blob:; style-src 'unsafe-inline'; connect-src 'none'; script-src 'sha256-Y0a52hqhBI6o0dOUScxOvQ6UsenimTCfxpbRdvTjWAY=' 'sha256-U6wBCcS5d9GCJC7kKCkpeSDsA+2xNpFqtdAHPCjk3uY='"><meta name="referrer" content="no-referrer"><title>HTMLink</title><body><script>'use strict';
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src blob:; media-src blob:; style-src 'unsafe-inline'; connect-src 'none'; script-src 'sha256-LAqSj3ZXz9VpJll7od3Iif6vWpnFtEVdX6Xh8Vh8eUM=' 'sha256-U6wBCcS5d9GCJC7kKCkpeSDsA+2xNpFqtdAHPCjk3uY=' 'sha256-Ud92nHYBJzzpyDMYxdhATurfjJ5h2MQsJy8NCpsF5CQ=' 'sha256-WxBhYg9r/ni5R8rmOhFFejxYxMpEeSRtYD8dzNiyNu0='"><meta name="referrer" content="no-referrer"><title>HTMLink</title><body><script>'use strict';
 // No OAuth state, file ids or general network interface enters this frame.
 (() => {
 if (top===self || self.origin!=='null')return;
 const trustedParent=new URL(location.href).origin;
-const allowed='div span p section article aside header footer nav main figure figcaption label b i u em strong pre code small sup sub br hr ul ol li h1 h2 h3 h4 h5 h6 table thead tbody tfoot tr td th caption img picture video audio source canvas select option input button style details summary'.split(' ');
-const attrs=new Set('class id alt title aria-label lang dir type value min max step width height checked selected disabled controls muted loop playsinline preload colspan rowspan style data-kind data-t hidden'.split(' '));
+const allowed='div span p section article dl dt dd aside header footer nav main figure figcaption label b i u em strong pre code small sup sub br hr ul ol li h1 h2 h3 h4 h5 h6 table thead tbody tfoot tr td th caption img picture video audio source canvas select option input button style details summary'.split(' ');
+const attrs=new Set('class id alt title aria-label lang dir type value min max step width height checked selected disabled controls muted loop playsinline preload colspan rowspan style data-kind data-static data-mode data-move data-t hidden'.split(' '));
 const asset=/^assets\/hl-\d{5}\.[a-z0-9]+$/;
 const urls=new Map(), jobs=new Map(),assignments=new WeakMap();
 let port;
@@ -55,6 +55,10 @@ async function render(text,staticOnly,root=document.body){
  const candidate=approved&&t.content.querySelector('script:not([type]):not([src])');
  const digest=candidate&&new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(candidate.textContent)));
  const interactive=approved&&digest&&Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')==='53ac0109c4b977d182242ee42829297920ec03edb136916ab5d0073c28e4dee6';
+ // The older two-track layout contains dynamic markup. Pin the entire
+ // normalized document, including its data, in addition to both script hashes.
+ const multi=approved&&t.content.querySelector('#slowData')&&
+  Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('')==='1639eff4e882f8a6b4b9dd130a001c05a2c9d1ebd9e94041f7957d30d3f69d0d';
  const ids=new Set();
  let remaining=45000;
  function append(src,parent,depth){
@@ -76,7 +80,7 @@ async function render(text,staticOnly,root=document.body){
    el.setAttribute(name,value);
   }
   if(tag==='style'){
-   inlineStyle(src.textContent,css=>el.textContent=css);
+   inlineStyle(src.textContent.replace(/@font-face\s*\{[^}]*\}/gi,''),css=>el.textContent=css);
   }else{
    for(const child of src.childNodes)append(child,el,depth+1);
   }
@@ -93,7 +97,17 @@ async function render(text,staticOnly,root=document.body){
  const tree=document.createDocumentFragment();
  for(const n of t.content.childNodes)append(n,tree,0);
  root.replaceChildren(tree);
- if(interactive){
+ if(multi){
+  document.addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault()},true);
+  for(const id of ['payload','longData','slowData']){
+   const node=t.content.getElementById(id);
+   if(node?.type!=='application/json')throw Error();
+   document.body.append(node.cloneNode(true));
+  }
+  for(const node of [...t.content.querySelectorAll('script:not([type]):not([src])')].slice(1)){
+   const script=document.createElement('script');script.textContent=node.textContent;document.body.append(script);
+  }
+ }else if(interactive){
   const data=JSON.parse(approved.textContent);
   // The reviewed comparison adapter uses table markup for these values.
   if(!Array.isArray(data)||data.length>1000)throw Error();
@@ -171,7 +185,18 @@ window.addEventListener('message',function receive(e){
   urls.set(data.path,url);jobs.delete(data.path);
   for(const cb of cbs)cb(url);
  };
- render(text,staticOnly).then(()=>port.postMessage('ready')).catch(()=>port.postMessage('render-error'));
+ render(text,staticOnly).then(async()=>{
+  // Media assignment is asynchronous, and a reviewed script may request more
+  // images on its first loaded frame. Wait for the first complete paint.
+  for(;;){
+   const pending=[...document.images].some(i=>!i.complete)||
+    [...document.querySelectorAll('video,audio')].some(el=>(el.getAttribute('src')||el.querySelector('source[src]'))&&el.readyState<2&&!el.error);
+   if(!jobs.size&&!pending)break;
+   await new Promise(resolve=>setTimeout(resolve,30));
+  }
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  port.postMessage('ready');
+ }).catch(()=>port.postMessage('render-error'));
 });
 })();
 </script></body>
