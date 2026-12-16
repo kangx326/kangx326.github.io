@@ -1,4 +1,4 @@
-<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src blob:; media-src blob:; style-src 'unsafe-inline'; connect-src 'none'; script-src 'sha256-94dzutEoSi+dwZ/vPZPYUmmqpcXciDnfw8xSSoLVN5s=' 'sha256-U6wBCcS5d9GCJC7kKCkpeSDsA+2xNpFqtdAHPCjk3uY=' 'sha256-Ud92nHYBJzzpyDMYxdhATurfjJ5h2MQsJy8NCpsF5CQ=' 'sha256-WxBhYg9r/ni5R8rmOhFFejxYxMpEeSRtYD8dzNiyNu0='"><meta name="referrer" content="no-referrer"><title>HTMLink</title><body><script>'use strict';
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src blob:; media-src blob:; style-src 'unsafe-inline'; connect-src 'none'; script-src 'sha256-clqpymjI9AtLdxzgT/tq9BguzwOpDRNvvF7SY3TfaR0=' 'sha256-U6wBCcS5d9GCJC7kKCkpeSDsA+2xNpFqtdAHPCjk3uY=' 'sha256-Ud92nHYBJzzpyDMYxdhATurfjJ5h2MQsJy8NCpsF5CQ=' 'sha256-WxBhYg9r/ni5R8rmOhFFejxYxMpEeSRtYD8dzNiyNu0='"><meta name="referrer" content="no-referrer"><title>HTMLink</title><body><script>'use strict';
 // No OAuth state, file ids or general network interface enters this frame.
 (() => {
 if (top===self || self.origin!=='null')return;
@@ -7,6 +7,10 @@ const allowed='div span p section article dl dt dd aside header footer nav main 
 const attrs=new Set('class id alt title aria-label lang dir type value min max step width height checked selected disabled controls muted loop playsinline preload colspan rowspan style data-kind data-static data-mode data-move data-t hidden'.split(' '));
 const asset=/^assets\/hl-\d{5}\.[a-z0-9]+$/;
 const urls=new Map(), jobs=new Map(),assignments=new WeakMap();
+// Comparison canvases are drawn by onload handlers on detached Image objects.
+// They never appear in document.images, even while decoding the first frame.
+const firstImages=new Set();
+let preparing=true;
 let port,quick=false;
 const delayed=new Map();
 function deliver(el){
@@ -32,6 +36,16 @@ for(const proto of [HTMLImageElement.prototype,HTMLMediaElement.prototype,HTMLSo
   assignments.set(this,path);
   load(path,url=>{
    if(assignments.get(this)!==path)return;
+   if(preparing&&this instanceof HTMLImageElement&&!this.isConnected){
+    firstImages.add(this);
+    const settled=()=>{
+     firstImages.delete(this);
+     this.removeEventListener('load',settled);
+     this.removeEventListener('error',settled);
+    };
+    this.addEventListener('load',settled);
+    this.addEventListener('error',settled);
+   }
    descriptor.set.call(this,url);
    if(this instanceof HTMLMediaElement)this.load();
    if(this instanceof HTMLSourceElement)this.parentElement?.load?.();
@@ -60,17 +74,23 @@ function imageSet(el,value){
   if(--n===0)el.srcset=list.map(([p,size])=>urls.get(p)+(size?' '+size:'')).join(', ');
  });
 }
+// Markup generated from JSON is only admitted for exact reviewed documents.
+// A different payload must not gain script execution by copying a script.
+const layouts=new Map([
+ ['926ee69bbd6cbda5cdc5d3b08c22a33fbc5c92cf7b164885c84af9fa1f749236',['payload']],
+ ['1639eff4e882f8a6b4b9dd130a001c05a2c9d1ebd9e94041f7957d30d3f69d0d',['payload','longData','slowData']]
+]);
+async function hash(text){
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+ return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+}
 async function render(text,staticOnly,root=document.body){
  const t=document.createElement('template');
  t.innerHTML=text;
  const approved=!staticOnly&&t.content.querySelector('script#longData[type="application/json"]');
  const candidate=approved&&t.content.querySelector('script:not([type]):not([src])');
- const digest=candidate&&new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(candidate.textContent)));
- const interactive=approved&&digest&&Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')==='53ac0109c4b977d182242ee42829297920ec03edb136916ab5d0073c28e4dee6';
- // The older two-track layout contains dynamic markup. Pin the entire
- // normalized document, including its data, in addition to both script hashes.
- const multi=approved&&t.content.querySelector('#slowData')&&
-  Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))),b=>b.toString(16).padStart(2,'0')).join('')==='1639eff4e882f8a6b4b9dd130a001c05a2c9d1ebd9e94041f7957d30d3f69d0d';
+ const interactive=candidate&&await hash(candidate.textContent)==='53ac0109c4b977d182242ee42829297920ec03edb136916ab5d0073c28e4dee6';
+ const datasets=!staticOnly&&t.content.querySelector('script#payload[type="application/json"]')&&layouts.get(await hash(text));
  const ids=new Set();
  let remaining=45000;
  function append(src,parent,depth){
@@ -78,7 +98,7 @@ async function render(text,staticOnly,root=document.body){
   if(src.nodeType===Node.TEXT_NODE){parent.append(document.createTextNode(src.data));return;}
   if(src.nodeType!==Node.ELEMENT_NODE||src.namespaceURI!=='http://www.w3.org/1999/xhtml')return;
   const tag=src.localName;
-  if(['script','iframe','object','embed','template','form','link','meta','base'].includes(tag))return;
+  if(['script','iframe','object','embed','template','form','link','meta','base','title','noscript'].includes(tag))return;
   const el=document.createElement(allowed.includes(tag)?tag:'div');
   if(tag==='input'&&!['checkbox','range','radio'].includes(src.getAttribute('type')))return;
   for(const {name,value} of src.attributes){
@@ -121,9 +141,9 @@ async function render(text,staticOnly,root=document.body){
    else onscreen.observe(el);
   }
  }
- if(multi){
+ if(datasets){
   document.addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault()},true);
-  for(const id of ['payload','longData','slowData']){
+  for(const id of datasets){
    const node=t.content.getElementById(id);
    if(node?.type!=='application/json')throw Error();
    document.body.append(node.cloneNode(true));
@@ -217,9 +237,10 @@ window.addEventListener('message',function receive(e){
   for(;;){
    const pending=[...document.images].some(i=>!i.complete)||
     [...document.querySelectorAll('video,audio')].some(el=>(el.getAttribute('src')||el.querySelector('source[src]'))&&el.readyState<2&&!el.error);
-   if(!jobs.size&&!pending)break;
+   if(!jobs.size&&!pending&&!firstImages.size)break;
    await new Promise(resolve=>setTimeout(resolve,30));
   }
+  preparing=false;
   // Chrome can throttle animation frames while the sandbox is covered by
   // the loading dialog. The media checks above still have to pass first.
   await new Promise(resolve=>{

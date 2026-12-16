@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'sha256-cHdVkaBUp5dY7Pr35WNguwN5wQWyKGVofnz5u8p9kfc=' https://accounts.google.com/gsi/client https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https://accounts.google.com; frame-src 'self' https://accounts.google.com https://docs.google.com https://drive.google.com; worker-src blob:; connect-src 'self' https://accounts.google.com https://www.googleapis.com https://content.googleapis.com https://apis.google.com">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'sha256-lrVnmA5opl9hX3dhMkQa+go3wROJaY0baSSLFBYHRqA=' https://accounts.google.com/gsi/client https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https://accounts.google.com; frame-src 'self' https://accounts.google.com https://docs.google.com https://drive.google.com; worker-src blob:; connect-src 'self' https://accounts.google.com https://www.googleapis.com https://content.googleapis.com https://apis.google.com">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin">
 <link rel="icon" href="data:,">
@@ -533,12 +533,13 @@ async function processFile(file,large=null){
       last=performance.now();
     }
   }
-  const restore=large?.restore?.(text,entries,refs);
+  const restore=!large?.previewOnly&&large?.restore?.(text,entries,refs);
   text=null;
   const html=parsed.html.replace(new RegExp(mark+'[0-9]+_','g'),token=>refs.get(token));
   if(large && large.spans.size)return large.fallback();
   const raw=utf8.encode(html);
   const index={path:'index.html',blob:new Blob([raw],{type:'text/html;charset=utf-8'}),crc:crc32(raw)};
+  if(large?.previewOnly)return postMessage({type:'ready',index:index.blob,assets});
   const external=/<(?:script|img|source|video|audio|iframe|link)\b[^>]*?\s(?:src|href|poster)\s*=\s*["']?(?!data:|assets\/hl-|blob:|#|[\s"'])[^\s>"']/i.test(html);
   progress(92,restore?'正在整理报告':'正在生成 ZIP');
   let transfer=assets;
@@ -553,6 +554,7 @@ async function processFile(file,large=null){
     }
     await Promise.all([compress(),compress()]);
   }
+  parsed.order?.(html,transfer);
   const zip=await zipSite(index,restore?[...transfer,restore]:transfer);
   postMessage({type:'ready',index:index.blob,assets,indexCRC:index.crc,zip,
     counts,duplicates:done-assets.length,skipped:(parsed.skipped||0)+invalid,external,comparison:!!parsed.comparison});
@@ -662,12 +664,13 @@ function restore(text,entries,refs){
  if(data.byteLength>32*MiB)return null;
  return {path:'source.json',blob:new Blob([data]),compress:true,crc:updateCRC(-1,data)^-1};
 }
-// Some comparison reports contain three JSON datasets and two independently
-// reviewed scripts. Only transform their media; the frame enforces the hashes.
+// Both the image-only and multi-track layouts keep bare WebP data in
+// payload. Only transform their media; the frame enforces the hashes.
 function multiComparison(text,mark){
  if(!text.includes('\x3cscript id="payload" type="application/json">')||
-    !text.includes('\x3cscript id="slowData" type="application/json">')||
-    !text.includes('\x3cscript id="longData" type="application/json">'))return null;
+    !(text.includes("return 'data:image/webp;base64,'+d.images[key]")||
+      (text.includes('\x3cscript id="slowData" type="application/json">')&&
+       text.includes('\x3cscript id="longData" type="application/json">'))))return null;
  const entries=new Map(),parts=[];
  let cursor=0;
  for(const m of text.matchAll(/\x3cscript id="(?:payload|slowData|longData)" type="application\/json">/g)){
@@ -685,9 +688,24 @@ function multiComparison(text,mark){
  const html=parts.join('').replace("if(v.src.startsWith('blob:'))URL.revokeObjectURL(v.src)",'')
   .replace(videoCode,'v.src=d[kind].video').replace(pictureCode,'$1$2')
   .replace("return 'data:image/webp;base64,'+d.images[key]","return d.images[key]");
- return {html,entries,comparison:true};
+ return {html,entries,comparison:true,order:groupOpeningImages};
 }
-async function packDrive(file){
+// Keep stable references for the reviewed script and the download recipe.
+// Co-locate the initial overview and detail frames in the physical ZIP so a
+// range read for each canvas doesn't pull a different megabyte of neighbours.
+function groupOpeningImages(html,transfer){
+ const first=/\bindex\s*=\s*(\d+)\s*,\s*mode\s*=/.exec(html)?.[1];
+ if(!first)return;
+ const rank=new Map();
+ for(const m of html.matchAll(/"([a-zA-Z]+)(\d*)"\s*:\s*"(assets\/hl-\d{5}\.webp)"/g)){
+  const [,key,frame,path]=m;
+  if(frame&&frame!==first)continue;
+  const priority=frame&&(key==='rgb'||key==='enh')?0:1;
+  rank.set(path,Math.min(priority,rank.get(path)??2));
+ }
+ transfer.sort((a,b)=>(rank.get(a.path)??2)-(rank.get(b.path)??2));
+}
+async function packDrive(file,previewOnly=false){
  if(file.size>inputLimit)throw Error('HTML 文件超过 500 MiB。');
  if(file.size<=parseLimit)return processFile(file,{preserveBOM:true,restore,compressEntry,comparison:multiComparison,marker:'',spans:new Map()});
  const spans=new Map(),parts=[];
@@ -730,13 +748,13 @@ async function packDrive(file){
   }
   return decoder.decode(windowBytes.subarray(lo-base,hi-base));
  }
- return processFile(compact,{preserveBOM:true,restore,compressEntry,comparison:multiComparison,marker,spans,fallback:()=>paged(file),async extract(key,mime){
+ return processFile(compact,{preserveBOM:true,restore,compressEntry,comparison:multiComparison,marker,spans,previewOnly,fallback:()=>previewOnly?postMessage({type:'ready',paged:true}):paged(file),async extract(key,mime){
   const media=await extractSpan(file,spans.get(key),mime,readText);
   spans.delete(key);
   return media;
  }});
 }
-self.onmessage=({data})=>packDrive(data).catch(e=>postMessage({type:'error',message:e.message}));
+self.onmessage=({data})=>packDrive(data.original||data,!!data.original).catch(e=>postMessage({type:'error',message:e.message}));
 </script>
 <script src="./config.js"></script>
 <script>(()=>{
@@ -1144,15 +1162,22 @@ function cancelWait(){
 $('cancelWait').onclick=cancelWait;
 $('waiting').oncancel=e=>{e.preventDefault();cancelWait()};
 
-// Legacy unsplit reports can contain a reviewed comparison layout split
-// across hundreds of pieces. Rebuild in a local worker, never re-upload.
-async function restoreLayout(source,controller){
- if(!source.legacyPaged)return source;
- const original=await source.original();
- await source.complete;
+// Both historical ZIP layouts used UTF-8 boundaries, not HTML boundaries.
+// An unfinished stylesheet or JSON script cannot be rendered in isolation.
+function splitMarkup(head){
+ const lower=head.toLowerCase();
+ return ['style','script'].some(tag=>lower.lastIndexOf('<'+tag)>lower.lastIndexOf('</'+tag));
+}
+function unsupported(original){
+ const warning='此报告含有跨段的样式或脚本，无法安全预览。可下载 HTML 后在本地打开可信文件。';
+ return {index:new Blob(['<p>'+warning+'</p>']),local:original,has:()=>false};
+}
+async function restoreLayout(source,controller,split){
+ const [original]=await Promise.all([source.local||source.original(),source.complete]);
  controller.signal.throwIfAborted();
  const probe=await original.slice(0,4*MiB).text();
- if(!probe.includes('<script id="payload" type="application/json">'))return source;
+ if(!probe.includes('<script id="payload" type="application/json">'))return split?unsupported(original):{...source,local:original};
+ controller.signal.throwIfAborted();
  const url=URL.createObjectURL(new Blob([$('worker-code').textContent],{type:'text/javascript'}));
  const w=new Worker(url);
  try{
@@ -1163,9 +1188,9 @@ async function restoreLayout(source,controller){
     if(data.type==='progress')previewProgress(controller,78+data.value*.16,'正在恢复旧报告的图像与视频');
     else if(data.type==='error')reject(Error(data.message));else resolve(data);
    };
-   w.postMessage(original);
+   w.postMessage({original});
   });
-  if(data.paged)return source;
+  if(data.paged)return unsupported(original);
   const files=new Map(data.assets.map(a=>[a.path,a.blob]));
   return {index:data.index,local:original,has:path=>files.has(path),read:async path=>files.get(path)};
  }finally{w.terminate();URL.revokeObjectURL(url)}
@@ -1175,7 +1200,6 @@ async function prepareContents(src,controller){
  signal.throwIfAborted();
  // Assemble available media while later requests are still in flight.
  // Neither phase alone is sufficient to open the preview.
- if(src.legacyPaged)return restoreLayout(src,controller);
  if(src.pages&&src.original&&!src.local){
   const [original]=await Promise.all([src.original(),src.complete]);
   return {...src,local:original};
@@ -1245,6 +1269,17 @@ async function htmlFile(source,read,progress){
  return new Blob(blobs,{type:'text/html;charset=utf-8'});
 }
 async function showReport(source,name,remote=false,controller=null){
+ if(source.pages){
+  const head=await source.page(0);
+  const split=splitMarkup(head);
+  controller.signal.throwIfAborted();
+  if(source.legacyPaged||split||head.includes('<script id="payload" type="application/json">')){
+   $('loadTitle').textContent='正在完整读取并恢复旧版报告';
+   source.onRestore?.();
+   if(source.quick)source={...source,quick:false,complete:source.resume()};
+   source=await restoreLayout(source,controller,split);
+  }
+ }
  if(!source.quick)source=await prepareContents(source,controller);
  controller.signal.throwIfAborted();
  previewProgress(controller,source.quick?30:95,source.quick?'正在准备首屏媒体':'正在渲染页面与首帧');
@@ -1314,7 +1349,7 @@ async function showReport(source,name,remote=false,controller=null){
  timer=setTimeout(()=>fail(Error('预览超时，请检查媒体格式并重试。')),90000);
  viewer.classList.add('preparing');
  iframe.title='隔离报告预览';iframe.referrerPolicy='no-referrer';
- iframe.sandbox='allow-scripts';iframe.src='./viewer.html?v=5';
+ iframe.sandbox='allow-scripts';iframe.src='./viewer.html?v=6';
  const queue=[];let active=0;
  function pump(){
   while(!closed&&active<6&&queue.length){
@@ -1540,10 +1575,6 @@ async function fullSource(length,read,controller,quick=false,finished=()=>{}){
  const parsed=openZip(length,cached);
  if(!quick)resume();
  const source=await parsed;
- if(quick&&source.legacyPaged){
-  previewProgress(controller,12,'旧版长文需要完整读取，正在恢复交互内容');
-  quick=false;
- }
  return quick?{...source,quick:true,resume}:{...source,complete:resume()};
 }
 async function remoteSource(file,controller,provided,expectSealed,quick){
@@ -1592,6 +1623,7 @@ async function remoteSource(file,controller,provided,expectSealed,quick){
   sealedMagic(await range(0,8));
  if(!sealed){
   const source=await fullSource(total,range,controller,quick);
+  source.onRestore=()=>{quick=false;progress()};
   source.onReveal=()=>{shown=true;progress()};
   return {source,name:file.name,secret:null};
  }
@@ -1613,6 +1645,7 @@ async function remoteSource(file,controller,provided,expectSealed,quick){
   pieces.clear();
  });
  source.fromTab=!!fromTab;
+ source.onRestore=()=>{quick=false;progress()};
  source.onReveal=()=>{shown=true;progress()};
  return {source,name:report.name,secret};
 }
