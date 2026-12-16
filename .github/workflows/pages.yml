@@ -1,0 +1,77 @@
+name: Publish static site
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Stage tracked website files outside the checkout
+        run: |
+          set -euo pipefail
+          if git grep -qE 'AIza[A-Za-z0-9_-]{35}' HEAD -- htmlink; then
+            echo "::error::Remove embedded API keys before deploying."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/site"
+          git archive --format=tar HEAD | tar --exclude='.github' -x -C "$RUNNER_TEMP/site"
+          test -f "$RUNNER_TEMP/site/index.html"
+          test -f "$RUNNER_TEMP/site/htmlink/index.html"
+      - name: Configure Google Picker in the Pages artifact only
+        env:
+          HTMLINK_PICKER_KEY: ${{ secrets.HTMLINK_PICKER_KEY }}
+        run: |
+          python3 -I - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          key = os.environ.get('HTMLINK_PICKER_KEY', '')
+          if not re.fullmatch(r'AIza[A-Za-z0-9_-]{35}', key):
+              raise SystemExit('Missing or invalid HTMLINK_PICKER_KEY secret')
+          site = Path(os.environ['RUNNER_TEMP']) / 'site'
+          path = site / 'htmlink' / 'config.js'
+          if path.is_symlink() or not path.resolve().is_relative_to(site.resolve()):
+              raise SystemExit('Unexpected configuration path')
+          prefix = 'window.HTMLINK_CONFIG = Object.freeze('
+          js = path.read_text().strip()
+          if not js.startswith(prefix) or not js.endswith(');'):
+              raise SystemExit('Unexpected configuration template')
+          config = json.loads(js[len(prefix):-2])
+          if set(config) != {'clientId','pickerKey'} or config['pickerKey'] != '':
+              raise SystemExit('Use an empty Picker key in the Git template')
+          if not re.fullmatch(r'[0-9]+-[a-zA-Z0-9]+\.apps\.googleusercontent\.com', config['clientId']):
+              raise SystemExit('Missing Web client ID')
+          config['pickerKey'] = key
+          path.write_text(prefix + json.dumps(config) + ');\n')
+          PY
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        with:
+          path: ${{ runner.temp }}/site
+          include-hidden-files: true
+          retention-days: 1
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
