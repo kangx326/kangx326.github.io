@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'sha256-vkcc7teCV1Qi/WZKU43ie3qAcdRyGwNX4qiIHzJkuOs=' https://accounts.google.com/gsi/client https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https://accounts.google.com; frame-src 'self' https://accounts.google.com https://docs.google.com https://drive.google.com; worker-src blob:; connect-src 'self' https://accounts.google.com https://www.googleapis.com https://content.googleapis.com https://apis.google.com">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'sha256-aRmh9xCI5ymFjM7Wi2fKvEvKDlWmBz6JPreLnEq/72o=' https://accounts.google.com/gsi/client https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https://accounts.google.com; frame-src 'self' https://accounts.google.com https://docs.google.com https://drive.google.com; worker-src blob:; connect-src 'self' https://accounts.google.com https://www.googleapis.com https://content.googleapis.com https://apis.google.com">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin">
 <link rel="icon" href="data:,">
@@ -123,6 +123,11 @@ code{overflow-wrap:anywhere}
 #settings[hidden]+#login{margin-left:auto}
 #loadMedia{background:#99f0da;color:#142445;white-space:nowrap;font-size:13px;height:32px}
 @media(max-width:600px){#viewer:has(#loadMedia:not([hidden])) :is(#meter,#previewName){display:none}}
+#linkLabel{color:var(--green);font-weight:600}
+#linkHint,#saved{overflow-wrap:anywhere}
+#copy,#upload,#save{white-space:nowrap}
+#forgetKeys{font-size:12px;white-space:nowrap}
+footer{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -144,7 +149,7 @@ code{overflow-wrap:anywhere}
 <main>
   <div id="home">
     <h1>分享交互式 HTML 报告</h1>
-    <p class="lead">在本地拆分图片和视频，确认预览后保存到自己的 Google Drive。</p>
+    <p class="lead">在本机拆分图片和视频，上传前自动加密整份报告。接收者按需查看。</p>
     <div class="desk">
     <section id="drop">
       <svg class="art" viewBox="0 0 200 135" aria-hidden="true">
@@ -176,23 +181,23 @@ code{overflow-wrap:anywhere}
       <div class="row total">ZIP 大小<strong id="zipSize">—</strong></div>
       <div class="actions">
         <button id="preview" disabled><svg><use href="#eye"/></svg>本地预览</button>
-        <button id="save" class="primary" disabled><svg><use href="#down"/></svg>保存 ZIP</button>
+        <button id="save" class="primary" disabled><svg><use href="#down"/></svg>保存明文 ZIP</button>
       </div>
     </section>
   </div>
   <div id="notice" role="alert" hidden></div>
 
     <section class="share">
-      <div><h2>保存到 Google Drive</h2>
-      <p id="target">默认仅自己可见。链接不会自动授予访问权限。</p></div>
-      <button id="upload" class="primary" disabled>上传并生成链接 <svg><use href="#arrow"/></svg></button>
+      <div><h2>加密保存到 Google Drive</h2>
+      <p id="target">端到端加密 · 默认仅自己可见。</p></div>
+      <button id="upload" class="primary" disabled>加密上传并生成链接 <svg><use href="#arrow"/></svg></button>
     </section>
     <button id="pickMine" class="plain">从 Google Drive 打开已有报告 ↗</button>
   </div>
   <section id="shared" hidden>
     <a href="./" class="back">← 返回 HTMLink</a>
     <h1>查看共享报告</h1>
-    <p class="lead">使用获准访问这份报告的 Google 账号登录。仅打开来源可信的内容。</p>
+    <p class="lead">请用获准的 Google 账号登录。只打开来源可信的报告。</p>
     <div class="share">
       <div><h2 id="remoteName">Google Drive 报告包</h2>
       <p id="remoteHint">首次查看时，如 Google 提示，请选择链接对应的报告。</p></div>
@@ -204,14 +209,15 @@ code{overflow-wrap:anywhere}
   <section class="receipt" id="receipt" hidden>
     <h2>报告链接</h2>
     <p id="saved"></p>
-    <div class="row"><input id="address" readonly aria-label="报告链接"><button id="copy">复制链接</button></div>
-    <p>仅已获权限的账号能打开。首次查看时，接收者可能需要在 Google 选择器中选择同一文件。</p>
+    <div class="row"><span id="linkLabel"></span><button id="copy">复制链接</button></div>
+    <input id="address" hidden readonly autocomplete="off" aria-label="请手动复制完整链接">
+    <p id="linkHint"></p>
     <div class="row"><input id="recipient" type="email" placeholder="指定只读用户的 Google 邮箱" aria-label="接收者邮箱"><button id="grant">授予只读权限</button></div>
     <a id="manage" target="_blank" rel="noopener noreferrer">在 Drive 管理权限 ↗</a>
   </section>
   <div id="status" role="status"></div>
   <div class="tip" id="setupTip" hidden>站点尚未启用 Google Drive。可在本地预览和保存 ZIP，无需登录或申请密钥。</div>
-  <footer>文件不会上传到 GitHub。只有点击上传才会发送至 Drive。仅已审核的交互模板可运行脚本，请只打开可信文件。</footer>
+  <footer>请妥善保存完整链接。密钥会保存在当前浏览器，隐身模式关闭后会丢失。<button id="forgetKeys" class="plain">清除此浏览器的报告密钥</button></footer>
 </main>
 <dialog id="config">
   <div class="row"><h2>管理员本机测试</h2><button class="plain" id="dismiss">关闭</button></div>
@@ -603,7 +609,8 @@ async function packDrive(file){
 self.onmessage=({data})=>packDrive(data).catch(e=>postMessage({type:'error',message:e.message}));
 </script>
 <script src="./config.js"></script>
-<script>'use strict';
+<script>(()=>{
+'use strict';
 const $=id=>document.getElementById(id);
 const MiB=1<<20, MAX=512*MiB, HTML_MAX=500*MiB, PAGE=256*1024;
 const mime={
@@ -754,6 +761,182 @@ async function openZip(size,range){
  return {index:await read('index.html'),bytes:name=>files.get(name)?.raw,has:name=>name!=='index.html'&&files.has(name),read,count:count-1};
 }
 
+// HTMLink v1. Every upload has a fresh, independent 256-bit link secret.
+// Header: magic[8], IV prefix[8], AES-GCM(metadata padded to 4064 bytes), tag[16].
+// Data: 16 KiB plaintext records with individual 16-byte tags, no final padding.
+// All integers are big endian. Index 0 is the header, 1..N are data records.
+const MAGIC=new TextEncoder().encode('HTMLINK1'), HEADER=4096, BLOCK=16384, TAG=16;
+const RECORD=BLOCK+TAG, SEALED_MAX=sealedSize(MAX), BATCH=4*MiB/BLOCK;
+const badSeal='解密校验失败。链接密钥不匹配，或报告已更改。请使用发送者提供的完整链接。';
+const lostKey='此浏览器没有这份报告的密钥。请打开完整的 HTMLink 分享链接，单独的 Drive 文件无法解密。';
+function sealedSize(n){return HEADER+n+Math.ceil(n/BLOCK)*TAG}
+function encodeSecret(bytes){
+ return btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function decodeSecret(value){
+ check(/^[\w-]{43}$/.test(value),badSeal);
+ const bytes=Uint8Array.from(atob(value.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+ check(bytes.length===32&&encodeSecret(bytes)===value,badSeal);
+ return bytes;
+}
+function sealedMagic(b){return MAGIC.every((v,i)=>b[i]===v)}
+function requireCrypto(){
+ check(globalThis.crypto?.subtle,'当前浏览器无法安全加解密。请在 HTTPS 上使用新版浏览器，不会上传明文。');
+}
+function cipherParams(prefix,total,index){
+ const aad=new Uint8Array(24);
+ aad.set(prefix);
+ const dv=new DataView(aad.buffer);
+ dv.setUint32(16,total);dv.setUint32(20,index);
+ const iv=new Uint8Array(12);
+ iv.set(prefix.subarray(8));new DataView(iv.buffer).setUint32(8,index);
+ return {name:'AES-GCM',iv,additionalData:aad,tagLength:128};
+}
+async function sealReport(zip,name){
+ requireCrypto();
+ check(Number.isSafeInteger(zip.size)&&zip.size>=100&&zip.size<=MAX);
+ const secret=crypto.getRandomValues(new Uint8Array(32));
+ const key=await crypto.subtle.importKey('raw',secret,'AES-GCM',false,['encrypt']);
+ const prefix=crypto.getRandomValues(new Uint8Array(16));
+ prefix.set(MAGIC);
+ const total=sealedSize(zip.size),meta=new Uint8Array(HEADER-16-TAG);
+ const title=new TextEncoder().encode(name);
+ check(title.length>0&&title.length<=meta.length-6,'文件名过长，请缩短后重试。');
+ const dv=new DataView(meta.buffer);
+ dv.setUint32(0,zip.size);dv.setUint16(4,title.length);meta.set(title,6);
+ const encrypt=(i,data)=>crypto.subtle.encrypt(cipherParams(prefix,total,i),key,data);
+ // Retain only the unacknowledged ciphertext. A retry always reuses existing
+ // bytes, never an IV, even if Drive acknowledges only part of an upload.
+ let pending=new Blob([prefix,await encrypt(0,meta)]),start=0,nextBlock=0;
+ async function slice(lo,hi){
+  check(start<=lo&&lo<=start+pending.size&&lo<hi&&hi<=total&&hi-lo<=8*MiB);
+  pending=pending.slice(lo-start);start=lo;
+  while(pending.size<hi-lo){
+   const first=nextBlock*BLOCK;
+   check(first<zip.size);
+   const end=Math.min(first+BLOCK*BATCH,zip.size);
+   const buf=new Uint8Array(await zip.slice(first,end).arrayBuffer());
+   check(buf.length===end-first);
+   const parts=[];
+   for(let pos=0;pos<buf.length;pos+=BLOCK)parts.push(encrypt(++nextBlock,buf.subarray(pos,pos+BLOCK)));
+   pending=new Blob([pending,...await Promise.all(parts)]);
+  }
+  return pending.slice(0,hi-lo,'application/octet-stream');
+ }
+ return {size:total,slice,secret,cloudName:'HTMLink-'+encodeSecret(prefix.subarray(8))+'.htmlink'};
+}
+async function unsealReport(total,range,secret){
+ requireCrypto();
+ check(Number.isSafeInteger(total)&&total>=sealedSize(100)&&total<=SEALED_MAX,badSeal);
+ check(secret?.length===32,lostKey);
+ const key=await crypto.subtle.importKey('raw',secret,'AES-GCM',false,['decrypt']);
+ const h=await range(0,HEADER);
+ check(h.length===HEADER&&sealedMagic(h),badSeal);
+ const prefix=h.slice(0,16);
+ async function decrypt(index,data){
+  try{return new Uint8Array(await crypto.subtle.decrypt(cipherParams(prefix,total,index),key,data))}
+  catch{throw Error(badSeal)}
+ }
+ const meta=await decrypt(0,h.subarray(16)),dv=new DataView(meta.buffer);
+ const length=dv.getUint32(0),n=dv.getUint16(4);
+ check(length>=100&&length<=MAX&&total===sealedSize(length)&&n>0&&n<=meta.length-6,badSeal);
+ const name=decode(meta.subarray(6,6+n));
+ // Cache only verified blocks, coalesce contiguous misses, and share in-flight
+ // requests. All offsets given to the ZIP parser are plaintext offsets.
+ const cache=new Map(),inflight=new Map();
+ function fetchGroup(first,stop){
+  const lo=HEADER+first*RECORD,hi=Math.min(total,HEADER+stop*RECORD);
+  const job=(async()=>{
+   const bytes=await range(lo,hi);
+   check(bytes.length===hi-lo,badSeal);
+   return Promise.all(Array.from({length:stop-first},(_,j)=>
+    decrypt(first+j+1,bytes.subarray(j*RECORD,(j+1)*RECORD))));
+  })();
+  for(let i=first;i<stop;i++)inflight.set(i,{first,job});
+  const clear=()=>{for(let i=first;i<stop;i++)inflight.delete(i)};
+  job.then(blocks=>{
+   clear();
+   for(let i=first;i<stop;i++)cache.set(i,blocks[i-first]);
+   while(cache.size>8*MiB/BLOCK)cache.delete(cache.keys().next().value);
+  },clear);
+ }
+ async function read(lo,hi){
+  check(Number.isSafeInteger(lo)&&Number.isSafeInteger(hi)&&lo>=0&&hi>lo&&hi<=length&&hi-lo<=17*MiB);
+  const out=new Uint8Array(hi-lo),stop=Math.ceil(hi/BLOCK);
+  for(let i=Math.floor(lo/BLOCK);i<stop;){
+   let blocks;
+   if(cache.has(i))blocks=[cache.get(i)];
+   else{
+    if(!inflight.has(i)){
+     let j=i+1;
+     while(j<stop&&j-i<BATCH&&!cache.has(j)&&!inflight.has(j))j++;
+     fetchGroup(i,j);
+    }
+    const {job,first}=inflight.get(i);
+    blocks=(await job).slice(i-first,stop-first);
+   }
+   for(const block of blocks){
+    const pos=i++*BLOCK;
+    check(block.length===Math.min(BLOCK,length-pos),badSeal);
+    out.set(block.subarray(Math.max(0,lo-pos),Math.min(block.length,hi-pos)),Math.max(0,pos-lo));
+   }
+  }
+  return out;
+ }
+ return {length,name,read};
+}
+
+// A convenience cache for reopening from Picker. Never store a raw report
+// secret or a complete link. Clearing site data requires the original link.
+const memoryKeys=new Map();
+async function keySlot(user,id){
+ const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['htmlink/link/v1',user,id])));
+ return encodeSecret(new Uint8Array(d));
+}
+async function vault(mode,operation){
+ const db=await new Promise((resolve,reject)=>{
+  const r=indexedDB.open('htmlink-report-keys-v1',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('keys');
+  r.onsuccess=()=>resolve(r.result);
+  r.onerror=r.onblocked=()=>reject(Error('Device cache unavailable'));
+ });
+ try{
+  return await new Promise((resolve,reject)=>{
+   const t=db.transaction('keys',mode),request=operation(t.objectStore('keys'));
+   t.oncomplete=()=>resolve(request.result);
+   t.onabort=t.onerror=()=>reject(Error('Device cache unavailable'));
+  });
+ }finally{db.close()}
+}
+async function rememberKey(user,id,secret){
+ if(!user||user==='Google Drive')return false;
+ const slot=await keySlot(user,id);
+ memoryKeys.set(slot,secret.slice());
+ try{
+  // One non-exportable wrapping key and one random IV per cached record.
+  const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const wrapped=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(slot)},key,secret);
+  await vault('readwrite',s=>s.put({key,iv,wrapped},slot));
+  return true;
+ }catch{return false}
+}
+async function recallKey(user,id){
+ if(!user||user==='Google Drive')return null;
+ const slot=await keySlot(user,id);
+ if(memoryKeys.has(slot))return memoryKeys.get(slot).slice();
+ try{
+  const v=await vault('readonly',s=>s.get(slot));
+  if(!v)return null;
+  const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:v.iv,additionalData:new TextEncoder().encode(slot)},v.key,v.wrapped);
+  return new Uint8Array(raw);
+ }catch{return null}
+}
+function clearSessionKeys(){
+ for(const bytes of memoryKeys.values())bytes.fill(0);
+ memoryKeys.clear();
+}
+
 let closeSession=null;
 async function showReport(source,name,remote=false,controller=null){
  let stopped=false,dispose=null,current=0;
@@ -866,7 +1049,7 @@ function validLogin(){return !!token&&Date.now()<expires}
 function signout(){
  generation++;token='';expires=0;account='';
  if($('viewer').open)$('viewer').close();
- $('receipt').hidden=true;
+ clearSessionKeys();clearReceipt();
  updateLogin();
 }
 async function login(){
@@ -892,7 +1075,7 @@ async function login(){
 class DriveError extends Error{
  constructor(status){
   super(({401:'授权已过期，请重新登录。',403:'没有访问权限，或组织限制了此操作。请检查账号和 Drive 权限。',
-   404:'未找到文件或应用尚未获得权限。请在 Google 选择器中选取收到的 ZIP。',429:'Drive 请求频率过高，请稍后再试。',
+   404:'未找到文件或应用尚未获得权限。请在 Google 选择器中选取对应的报告。',429:'Drive 请求频率过高，请稍后再试。',
    507:'Google Drive 剩余空间不足。'})[status]||'Drive 请求失败（HTTP '+status+'）。');
   this.status=status;
  }
@@ -911,43 +1094,44 @@ async function driveRequest(url,options={},statuses=[200]){
 async function jsonAPI(path,body){
  return (await driveRequest(api+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})).json();
 }
-const fields='id,name,size,mimeType,version,trashed,capabilities(canDownload,canShare)';
+const fields='id,name,size,mimeType,version,appProperties,trashed,capabilities(canDownload,canShare)';
 async function metadata(id){
  check(idPattern.test(id));
  const file=await jsonAPI('files/'+id+'?supportsAllDrives=true&fields='+fields);
  check(file.id===id&&!file.trashed&&Number(file.size)>0&&file.capabilities?.canDownload===true,
- '需要具有下载权限的 ZIP 报告。');
+ '需要具有下载权限的 HTMLink 报告。');
  return file;
 }
-async function uploadZip(zip,name,progress){
- check(zip.size<=MAX,'文件超过当前版本的 512 MiB 上限。');
+async function uploadEncrypted(payload,progress){
+ check(payload.size<=SEALED_MAX&&typeof payload.slice==='function'&&payload.secret?.length===32,'无法加密报告，已取消上传。');
  const res=await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size',{
-  method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/zip',
-   'X-Upload-Content-Length':String(zip.size)},
-  body:JSON.stringify({name,mimeType:'application/zip',appProperties:{htmlink:'1'}})});
+  method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/octet-stream',
+   'X-Upload-Content-Length':String(payload.size)},
+  body:JSON.stringify({name:payload.cloudName,mimeType:'application/octet-stream',appProperties:{htmlink:'sealed-v1'}})});
  const session=res.headers.get('location');
  check(session&&new URL(session).origin==='https://www.googleapis.com'&&new URL(session).pathname==='/upload/drive/v3/files','没有可用的 Drive 上传会话。');
  let offset=0,probe=false,retries=0;
- while(offset<zip.size){
-  const end=Math.min(offset+8*MiB,zip.size);
-  const range=probe?'*/'+zip.size:offset+'-'+(end-1)+'/'+zip.size;
+ while(offset<payload.size){
+  const end=Math.min(offset+8*MiB,payload.size);
+  const range=probe?'*/'+payload.size:offset+'-'+(end-1)+'/'+payload.size;
+  const body=probe?new Blob([]):await payload.slice(offset,end);
   let r;
   try{
-   r=await driveRequest(session,{method:'PUT',headers:{'Content-Type':'application/zip','Content-Range':'bytes '+range},
-    body:probe?new Blob([]):zip.slice(offset,end)},[200,201,308]);
+   r=await driveRequest(session,{method:'PUT',headers:{'Content-Type':'application/octet-stream','Content-Range':'bytes '+range},
+    body},[200,201,308]);
   }catch(e){
    if(!(e instanceof TypeError||e.status>=500)||++retries>3)throw e;
    probe=true;await new Promise(s=>setTimeout(s,750*2**retries));continue;
   }
   if(r.status!==308){
    const out=await r.json();
-   check(idPattern.test(out.id)&&Number(out.size)===zip.size,'上传结果大小不符。');
+   check(idPattern.test(out.id)&&Number(out.size)===payload.size,'上传结果大小不符。');
    return out;
   }
   const m=/^bytes=0-(\d+)$/.exec(r.headers.get('range')||'');
   check(m||probe,'无法确认上传进度，已停止。');
   const next=m?Number(m[1])+1:0;
-  check(next>=offset&&next<=end&&next<zip.size&&(next>offset||probe),'Drive 返回了异常的上传进度。');
+  check(next>=offset&&next<=end&&next<payload.size&&(next>offset||probe),'Drive 返回了异常的上传进度。');
   if(next>offset)retries=0;
   offset=next;probe=false;progress(offset);
  }
@@ -958,12 +1142,13 @@ async function grantReader(id,email){
  await jsonAPI('files/'+id+'/permissions?sendNotificationEmail=false&fields=id',
    {type:'user',role:'reader',emailAddress:email});
 }
-async function remoteSource(file,controller){
+async function remoteSource(file,controller,provided,expectSealed){
  const total=Number(file.size);
  let downloaded=0;
  const progress=()=>{$('meter').textContent=size(downloaded)+' / '+size(total)};
  progress();
- return openZip(total,async (lo,hi)=>{
+ check(Number.isSafeInteger(total)&&total>=100&&total<=SEALED_MAX,'报告包大小超出范围。');
+ async function range(lo,hi){
   check(lo>=0&&hi>lo&&hi<=total);
   const res=await driveRequest(api+'files/'+file.id+'?alt=media&supportsAllDrives=true',
    {headers:{Range:'bytes='+lo+'-'+(hi-1)},signal:controller.signal},[206]);
@@ -972,7 +1157,20 @@ async function remoteSource(file,controller){
   const bytes=await bounded(res.body,hi-lo);
   downloaded+=bytes.length;progress();
   return bytes;
- });
+ }
+ // A sealed link never accepts a substituted unencrypted file.
+ const sealed=expectSealed||!!provided||file.appProperties?.htmlink==='sealed-v1'||file.name.endsWith('.htmlink')||
+  sealedMagic(await range(0,8));
+ if(!sealed){
+  const source=await openZip(total,range);
+  return {source,name:file.name,secret:null};
+ }
+ requireCrypto();
+ const secret=provided||await recallKey(account,file.id);
+ check(secret,lostKey);
+ const report=await unsealReport(total,range,secret);
+ const source=await openZip(report.length,report.read);
+ return {source,name:report.name,secret};
 }
 async function pickFile(wanted){
  check(config.pickerKey,'站点尚未启用文件选择功能，请联系管理员。');
@@ -980,7 +1178,7 @@ async function pickFile(wanted){
  await library('https://apis.google.com/js/api.js');
  await new Promise((resolve,reject)=>gapi.load('picker',{callback:resolve,onerror:()=>reject(Error('无法加载 Google 选择器。'))}));
  return new Promise(resolve=>{
-  const view=new google.picker.DocsView(google.picker.ViewId.DOCS).setMimeTypes('application/zip,application/x-zip-compressed');
+  const view=new google.picker.DocsView(google.picker.ViewId.DOCS).setMimeTypes('application/octet-stream,application/zip,application/x-zip-compressed');
   if(wanted)view.setFileIds(wanted);
   new google.picker.PickerBuilder().setAppId(config.clientId.split('-')[0]).setOAuthToken(token)
    .setDeveloperKey(config.pickerKey).setOrigin(location.origin).addView(view)
@@ -993,7 +1191,25 @@ async function pickFile(wanted){
 
 const size=n=>n>=MiB?(n/MiB).toFixed(2)+' MiB':n>=1024?(n/1024).toFixed(1)+' KiB':n+' B';
 const configKey='HTMLink-Drive-config-v1';
-const targetId=/^#\/view\/([\w-]{10,180})$/.exec(location.hash)?.[1];
+// Strip link material before loading Google libraries. Keep only a nonsecret
+// route for reloads. Never send the secret to Drive, Picker, or the viewer.
+function readRoute(){
+ if(!location.hash)return {};
+ const match=/^#\/view\/([\w-]{10,180})(?:\/(locked|k1-([\w-]{43})))?$/.exec(location.hash);
+ const id=match?.[1],sealed=!!match?.[2];
+ if(!match||sealed)history.replaceState(null,'',location.pathname+(id?'#/view/'+id+'/locked':''));
+ if(!match)return {invalid:true};
+ try{return {id,sealed,secret:match[3]?decodeSecret(match[3]):null}}
+ catch{return {invalid:true}}
+}
+const route=readRoute(),targetId=route.id;
+let linkSecret=null;
+function clearReceipt(){
+ currentId='';linkSecret=null;
+ $('address').value='';$('address').hidden=true;
+ $('saved').textContent='';$('receipt').hidden=true;
+ $('manage').removeAttribute('href');$('recipient').value='';
+}
 // A published configuration always takes precedence over previous browser tests.
 const siteConfig=window.HTMLINK_CONFIG||{};
 let config=siteConfig;
@@ -1008,7 +1224,7 @@ function reset(){
  clearTimeout(watchdog);worker?.terminate();worker=null;
  if(workerURL)URL.revokeObjectURL(workerURL);
  workerURL=null;
- result=null;currentId='';
+ result=null;clearReceipt();
  $('progress').hidden=true;$('file').value='';
  $('original').textContent='';
  $('state').textContent='等待文件';$('state').className='';
@@ -1016,7 +1232,7 @@ function reset(){
  $('detail').textContent='HTML / HTM 上限 500 MiB · 支持 HTMLink ZIP';
  $('assetLabel').textContent='提取的媒体资源';
  $('choose').textContent='选择文件';
- $('target').textContent='默认仅自己可见。链接不会自动授予访问权限。';
+ $('target').textContent='端到端加密 · 默认仅自己可见。';
  for(const id of ['zipSize','assetSize','pageSize'])$(id).textContent='—';
  $('receipt').hidden=true;$('notice').hidden=true;$('recipient').value='';
  updateLogin();say('');
@@ -1034,7 +1250,7 @@ function updateLogin(){
  if(!configured)$('remoteHint').textContent='此站点尚未启用 Google Drive，请联系站点管理员。';
  else if($('remoteHint').textContent.includes('此站点尚未'))$('remoteHint').textContent='如 Google 提示，请选择链接对应的报告。';
  $('view').textContent=validLogin()?'打开报告':'登录并查看';
- for(const id of ['choose','settings','login','multi','pickShared','pickMine','grant'])if($(id))$(id).disabled=busy;
+ for(const id of ['choose','settings','login','multi','pickShared','pickMine','grant','forgetKeys'])if($(id))$(id).disabled=busy;
  $('upload').disabled=busy||!result||!configured;
  for(const id of ['preview','save'])$(id).disabled=busy||!result;
 }
@@ -1073,7 +1289,11 @@ function connected(fn){
  return guarded(fn);
 }
 $('login').onclick=()=>connected(async()=>{
- if(validLogin()){chooseAccount=true;signout();say('已结束本页会话。');return}
+ if(validLogin()){
+  chooseAccount=true;signout();route.secret=null;
+  if(targetId)$('remoteName').textContent='Google Drive 报告包';
+  say('已退出本页账号。可在页底清除此浏览器保存的报告密钥。');return;
+ }
  await login();say('已连接 '+account);
 });
 function ready(data,file){
@@ -1087,14 +1307,14 @@ function ready(data,file){
  $('assetSize').textContent=data.assets?size(data.assets.reduce((s,e)=>s+e.blob.size,0)):'按需加载';
  $('zipSize').textContent=size(data.zip.size);
  $('choose').textContent='更换文件';$('progress').hidden=true;
- $('target').textContent='上传 '+size(data.zip.size)+'，默认仅自己可见。';
+ $('target').textContent='端到端加密 · 上传 '+size(sealedSize(data.zip.size))+'，默认仅自己可见。';
  $('notice').hidden=false;
  if(data.source.pages){
   $('detail').textContent='静态分段预览 · 共 '+data.source.pages+' 段';
   $('assetLabel').textContent='媒体保留在原文中';
   $('assetSize').textContent='未拆分';
  }
- $('notice').textContent=data.source.pages?'原文完整保存在 ZIP 中。预览按段读取，跨段排版、内嵌媒体和脚本交互可能无法显示。请勿直接运行来源不明的原文。':(data.external?'外部资源不会加载。':'')+'安全预览默认禁用报告脚本，仅启用已审核的交互模板。保存的 ZIP 仍含原始脚本。';
+ $('notice').textContent=data.source.pages?'原文完整保存在 ZIP 中。预览按段读取，跨段排版、内嵌媒体和脚本交互可能无法显示。请勿直接运行来源不明的原文。':(data.external?'外部资源不会加载。':'')+'安全预览默认禁用报告脚本，仅启用已审核的交互模板。本地 ZIP 未加密，仍含原始脚本。';
  updateLogin();
 }
 function select(file){
@@ -1147,31 +1367,59 @@ $('save').onclick=()=>{
  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
 };
 const driveLink=id=>'https://drive.google.com/file/d/'+id+'/view';
-function receipt(file){
- check(idPattern.test(file.id));currentId=file.id;
+function receipt(file,secret,name,cached){
+ check(idPattern.test(file.id));clearReceipt();currentId=file.id;linkSecret=secret;
  $('receipt').hidden=false;
- $('address').value=location.origin+location.pathname+'#/view/'+file.id;
  $('manage').href=driveLink(file.id);
- $('saved').textContent=file.name+' · '+size(Number(file.size));
+ $('saved').textContent=name+' · '+size(Number(file.size))+(secret&&file.name?' · 云端文件 '+file.name:'');
+ $('linkLabel').textContent=secret?'已端到端加密':'旧版 ZIP · 未加密';
+ $('linkHint').textContent=secret?
+  (cached?'':'此浏览器无法持久保存密钥。')+'完整链接含解密密钥，请单独留存，只发给获准的人。换设备或清除浏览器数据后需要原链接。':
+  '旧报告仍可使用。如需加密，请重新上传并发送新链接。';
  $('grant').parentElement.hidden=!file.capabilities?.canShare;
- $('copy').textContent='复制链接';$('recipient').value='';
+ $('copy').textContent='复制链接';
  $('receipt').scrollIntoView({block:'nearest'});
 }
 $('upload').onclick=()=>connected(async()=>{
+ requireCrypto();
  await login();
  const name=fileName.replace(/\.(html?|zip)$/i,'')+'.zip';
- if(!confirm('将 '+name+' 保存到 '+account+' 的云端硬盘？此操作不会授予其他人访问权限。'))return;
- $('receipt').hidden=true;
- say('正在启动上传…');
- const out=await uploadZip(result.zip,name,n=>say('已上传 '+size(n)+' / '+size(result.zip.size)));
- const meta=await metadata(out.id);
- check(Number(meta.size)===result.zip.size,'上传完成，但文件大小核对失败。');
- receipt(meta);say('已保存至 '+account+'。如需分享，请先授权接收者。');
+ if(!confirm('将 '+name+' 在本机加密后保存到 '+account+' 的云端硬盘？默认仅自己可见。请保留完整分享链接。'))return;
+ clearReceipt();
+ say('正在生成独立密钥并加密报告…');
+ const payload=await sealReport(result.zip,name);
+ const out=await uploadEncrypted(payload,n=>say('已加密上传 '+size(n)+' / '+size(payload.size)));
+ // Preserve the link even if the optional metadata refresh fails after upload.
+ const cached=await rememberKey(account,out.id,payload.secret);
+ receipt({...out,name:payload.cloudName},payload.secret,name,cached);
+ try{
+  const meta=await metadata(out.id);
+  check(Number(meta.size)===payload.size,'上传完成，但文件大小核对失败。请保留链接并重新打开验证。');
+  $('grant').parentElement.hidden=!meta.capabilities?.canShare;
+  say('已加密保存至 '+account+'。请复制并保留完整链接。');
+ }catch(e){
+  if(!$('receipt').hidden)throw e;
+  receipt({...out,name:payload.cloudName},payload.secret,name,cached);
+  say('已上传，请先保存完整链接，重新登录后再核对云端文件。',true);
+ }
 });
 $('copy').onclick=async()=>{
- try{await navigator.clipboard.writeText($('address').value);$('copy').textContent='已复制'}
- catch{$('address').select();say('链接已选中，请手动复制。')}
+ if(!currentId)return;
+ const link=location.origin+location.pathname+'#/view/'+currentId+(linkSecret?'/k1-'+encodeSecret(linkSecret):'');
+ try{await navigator.clipboard.writeText(link);$('copy').textContent='已复制'}
+ catch{
+  $('address').hidden=false;$('address').value=link;$('address').select();
+  say('请手动复制完整链接，不要截断末尾的密钥。');
+ }
 };
+$('address').onblur=()=>{$('address').value='';$('address').hidden=true};
+$('forgetKeys').onclick=()=>guarded(async()=>{
+ if(!confirm('清除此浏览器保存的所有报告密钥？之后需要完整分享链接才能打开加密报告。云端文件不会删除。'))return;
+ clearReceipt();clearSessionKeys();route.secret=null;
+ if(targetId)$('remoteName').textContent='Google Drive 报告包';
+ await vault('readwrite',s=>s.clear());
+ say('已清除此浏览器中的报告密钥。');
+});
 $('grant').onclick=()=>guarded(async()=>{
  const email=$('recipient').value.trim();
  check(validLogin(),'请重新登录后从 Drive 选择文件。');
@@ -1195,12 +1443,18 @@ async function view(id,offerPicker=false){
    check(selected===id,'选择的文件与链接不一致。');
    file=await metadata(id);
   }
-  $('remoteName').textContent=file.name;
-  const source=await remoteSource(file,controller);
-  $('remoteHint').textContent='完整报告 '+size(Number(file.size))+(source.pages?'。静态预览按段读取，跨段排版和内嵌媒体可能无法显示。':'。图片按组加载，视频按所选片段读取。');
-  await showReport(source,file.name,true,controller);
+  const {source,name,secret}=await remoteSource(file,controller,route.secret,route.sealed);
+  const cached=secret&&await rememberKey(account,id,secret);
+  if(secret&&!cached)say('浏览器未能保存密钥，刷新或关闭页面后请通过原始分享链接打开。');
+  $('remoteName').textContent=name;
+  $('remoteHint').textContent=(secret?'端到端加密 · ':'旧版未加密 · ')+size(Number(file.size))+
+   (source.pages?'。静态预览按段读取，跨段排版和内嵌媒体可能无法显示。':'。图片按组加载，视频按所选片段读取。');
+  if(targetId&&secret)$('remoteHint').textContent+=' 请保留包含密钥的原始链接。';
+  if(!targetId)receipt(file,secret,name,cached);
+  await showReport(source,(secret?'已解密 · ':'旧版未加密 · ')+name,true,controller);
  }catch(e){
-  controller.abort();$('remoteHint').textContent='请检查分享权限，并通过选择器授权同一个文件。';throw e;
+  controller.abort();
+  $('remoteHint').textContent=e instanceof DriveError?'请核对账号与报告访问权限。':'未能打开报告，请查看下方提示。';throw e;
  }
 }
 $('view').onclick=()=>connected(()=>view(targetId,true));
@@ -1208,15 +1462,20 @@ $('pickMine').onclick=$('pickShared').onclick=()=>connected(async()=>{
  const id=await pickFile(targetId);
  if(!id)return;
  check(!targetId||id===targetId,'选择的文件与链接不一致，请重新选择。');
- if(!targetId)receipt(await metadata(id));
+ if(!targetId)clearReceipt();
  await view(id);
 });
 if(window.top!==window.self){document.body.replaceChildren();throw Error('请在独立窗口打开。')}
 window.onhashchange=()=>location.reload();
-if(location.hash&&!targetId){history.replaceState(null,'',location.pathname);say('链接无效。',true)}
+if(route.invalid)say('链接无效或不完整，请重新复制完整分享链接。',true);
 if(targetId){
+ if(route.sealed){
+  $('remoteName').textContent='端到端加密报告';
+  $('remoteHint').textContent='密钥已从地址栏隐藏。请保留原始分享链接，换设备时需要它。';
+ }
  $('home').hidden=true;$('shared').hidden=false;$('driveFile').href=driveLink(targetId);
 }
 initGoogle();
-</script>
+
+})();</script>
 </body></html>
