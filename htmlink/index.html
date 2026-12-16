@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'sha256-PkhCmDTZVSTqSjbddaTnNIRedBp7opH/TKjmXKZUpwM=' https://accounts.google.com/gsi/client https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https://accounts.google.com; frame-src 'self' https://accounts.google.com https://docs.google.com https://drive.google.com; worker-src blob:; connect-src 'self' https://accounts.google.com https://www.googleapis.com https://content.googleapis.com https://apis.google.com">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'sha256-vkcc7teCV1Qi/WZKU43ie3qAcdRyGwNX4qiIHzJkuOs=' https://accounts.google.com/gsi/client https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https://accounts.google.com; frame-src 'self' https://accounts.google.com https://docs.google.com https://drive.google.com; worker-src blob:; connect-src 'self' https://accounts.google.com https://www.googleapis.com https://content.googleapis.com https://apis.google.com">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin">
 <link rel="icon" href="data:,">
@@ -116,6 +116,13 @@ code{overflow-wrap:anywhere}
 #viewer #closePreview{margin-left:6px}
 #viewer .row{padding-inline:10px}
 @media(max-width:800px){.share button{margin-left:0}.bar{gap:10px}#settings,#login{font-size:13px}#login{padding:0 10px}.row button{padding:0 9px}.share{padding:18px}#config{padding:17px}#meter{font-size:11px}}
+#paging{display:flex;gap:6px;align-items:center;font-size:13px;white-space:nowrap}
+#paging button{padding:0 10px;height:31px;font-size:21px}
+#paging #segment{width:72px;padding:5px;text-align:center;border-radius:6px}
+@media(max-width:760px){#viewer:has(#paging:not([hidden])) :is(#meter,#previewName){display:none}#viewer .row{gap:4px}#viewer #closePreview{white-space:nowrap;font-size:13px;padding:0 6px}}
+#settings[hidden]+#login{margin-left:auto}
+#loadMedia{background:#99f0da;color:#142445;white-space:nowrap;font-size:13px;height:32px}
+@media(max-width:600px){#viewer:has(#loadMedia:not([hidden])) :is(#meter,#previewName){display:none}}
 </style>
 </head>
 <body>
@@ -131,8 +138,8 @@ code{overflow-wrap:anywhere}
 <header><div class="bar">
   <div class="brand"><svg class="logo"><use href="#code"/></svg>HTMLink</div>
   <span class="edition">Drive 版</span>
-<button class="plain" id="settings">连接设置</button>
-<button id="login">登录 Google</button>
+<button class="plain" id="settings" hidden>管理员设置</button>
+<button id="login" hidden>使用 Google 登录</button>
 </div></header>
 <main>
   <div id="home">
@@ -156,7 +163,7 @@ code{overflow-wrap:anywhere}
       <input id="file" type="file" accept=".html,.htm,.zip,text/html,application/zip" hidden>
       <small id="original"></small>
       <h2 id="name">拖入 HTML 或报告包</h2>
-      <p id="detail">支持 HTML、HTM 和 HTMLink ZIP</p>
+      <p id="detail">HTML / HTM 上限 500 MiB · 支持 HTMLink ZIP</p>
       <progress id="progress" hidden max="100"></progress>
       <button id="choose" class="primary">选择文件</button>
     </section>
@@ -188,10 +195,10 @@ code{overflow-wrap:anywhere}
     <p class="lead">使用获准访问这份报告的 Google 账号登录。仅打开来源可信的内容。</p>
     <div class="share">
       <div><h2 id="remoteName">Google Drive 报告包</h2>
-      <p id="remoteHint">首次查看时，可能需要通过 Google 选择器再次选取该 ZIP。</p></div>
+      <p id="remoteHint">首次查看时，如 Google 提示，请选择链接对应的报告。</p></div>
       <button id="view" class="primary">登录并查看</button>
     </div>
-    <p><button id="pickShared" class="plain">在 Google 选择器中授权报告</button></p>
+    <p><button id="pickShared" class="plain">重新选择这份报告</button></p>
     <a id="driveFile" target="_blank" rel="noopener noreferrer">在 Drive 核对文件和访问权限 ↗</a>
   </section>
   <section class="receipt" id="receipt" hidden>
@@ -203,23 +210,27 @@ code{overflow-wrap:anywhere}
     <a id="manage" target="_blank" rel="noopener noreferrer">在 Drive 管理权限 ↗</a>
   </section>
   <div id="status" role="status"></div>
-  <div class="tip" id="setupTip" hidden>可直接在本地预览和保存 ZIP。云端功能需要先完成 <button class="plain" id="openConfig">Google 连接设置</button>。</div>
+  <div class="tip" id="setupTip" hidden>站点尚未启用 Google Drive。可在本地预览和保存 ZIP，无需登录或申请密钥。</div>
   <footer>文件不会上传到 GitHub。只有点击上传才会发送至 Drive。仅已审核的交互模板可运行脚本，请只打开可信文件。</footer>
 </main>
 <dialog id="config">
-  <div class="row"><h2>Google 连接设置</h2><button class="plain" id="dismiss">关闭</button></div>
-  <p>仅需公开的 Web 客户端 ID 和受限的浏览器 API Key。不要粘贴 OAuth 客户端密钥。设置仅保存在当前浏览器。</p>
+  <div class="row"><h2>管理员本机测试</h2><button class="plain" id="dismiss">关闭</button></div>
+  <p>正式站点由管理员统一配置，普通用户无需填写。此处只在本机测试。请勿输入客户端密钥或令牌。</p>
   <ol>
     <li>在 <a href="https://console.cloud.google.com/apis/library" target="_blank" rel="noopener noreferrer">Google Cloud</a> 的同一项目启用 Google Drive API 和 Google Picker API。</li>
     <li>配置同意屏幕和测试用户。创建 Web OAuth 客户端，添加已授权的 JavaScript 来源 <code id="origin"></code>。</li>
-    <li>创建 API Key，限制为本站来源，仅允许 Google Picker API。</li>
+    <li>创建 API Key，限制为本站来源，仅允许 Google Picker 和 Drive API。</li>
   </ol>
   <label for="client">Web OAuth Client ID</label><input id="client" placeholder="…apps.googleusercontent.com" autocomplete="off">
   <label for="key">Picker API Key（选取已有文件时需要）</label><input id="key" autocomplete="off">
   <p id="configError" role="alert"></p>
   <div class="row"><button id="forget">清除本地设置</button><button id="apply" class="primary">保存设置</button></div>
 </dialog>
-<dialog id="viewer"><div class="row"><span id="previewName"></span><span id="meter" role="status"></span><button id="closePreview">退出预览</button></div></dialog>
+<dialog id="viewer"><div class="row"><span id="previewName"></span><div id="paging" hidden>
+<button id="prevPage" aria-label="上一段">‹</button>
+<label>静态分段 <input id="segment" type="number" min="1" step="1" aria-label="跳转到段号"> / <span id="segments"></span></label>
+<button id="nextPage" aria-label="下一段">›</button>
+</div><button id="loadMedia" hidden></button><span id="meter" role="status"></span><button id="closePreview">退出预览</button></div></dialog>
 <script type="text/plain" id="worker-code">// Runs entirely in a dedicated worker. This file is inlined by build.py.
 'use strict';
 const utf8 = new TextEncoder();
@@ -253,7 +264,7 @@ async function zipSite(index, assets) {
     const h=new DataView(new ArrayBuffer(30)), d=new DataView(new ArrayBuffer(46));
     const size=entry.blob.size;
     let payload=entry.blob, method=0;
-    if(entry===index && size<32*MiB && typeof CompressionStream!=='undefined'){
+    if(entry===index && !index.store && size<32*MiB && typeof CompressionStream!=='undefined'){
       try {
         const stream=payload.stream().pipeThrough(new CompressionStream('deflate-raw'));
         const compressed=await new Response(stream).blob();
@@ -424,7 +435,7 @@ function ordinary(text,mark){
   return {html,entries,skipped:spans.size-entries.size};
 }
 
-async function processFile(file){
+async function processFile(file,large=null){
   if(!file.size) throw Error('文件为空，请重新选择。');
   progress(3,'正在读取 HTML');
   let text;
@@ -436,26 +447,37 @@ async function processFile(file){
   const mark='__hl'+crypto.getRandomValues(new Uint32Array(2)).join('')+'_';
   const parsed=comparison(text,mark)||ordinary(text,mark);
   const {entries}=parsed;
+  // A streaming caller can defer large Base64 values until the parser confirms
+  // their context. Never publish an unrecognized placeholder.
+  if(large && parsed.html.includes(large.marker))return large.fallback();
   const refs=new Map(), known=new Map(), assets=[];
   const counts={video:0,image:0,audio:0};
   let invalid=0, done=0, last=0;
   for(const [token,entry] of entries){
     const {lo,hi,mime}=entry;
-    let bytes;
-    try {bytes=decode(text.slice(lo,hi));}
+    const value=text.slice(lo,hi);
+    let media;
+    try {
+      if(large?.spans.has(value))media=await large.extract(value,mime);
+      else {
+        const bytes=decode(value);
+        const digest=crypto.subtle ? new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).join('.') : token;
+        media={crc:crc32(bytes),blob:new Blob([bytes],{type:mime}),digest};
+      }
+    }
     catch{
+      if(large?.spans.has(value))return large.fallback();
       if(parsed.comparison) throw Error('报告中的媒体编码不完整，请检查源文件。');
       refs.set(token,text.slice(entry.start,hi));
       invalid++;continue;
     }
     counts[mime.split('/')[0]]++;
-    const crc=crc32(bytes);
-    const digest=crypto.subtle ? new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).join('.') : token;
+    const {crc,blob,digest}=media;
     const id=mime+':'+digest;
     if(!known.has(id)){
       const path='assets/hl-'+String(assets.length+1).padStart(5,'0')+'.'+mimeExt[mime];
       known.set(id,path);
-      assets.push({path,crc,blob:new Blob([bytes],{type:mime})});
+      assets.push({path,crc,blob});
     }
     refs.set(token,known.get(id));
     done++;
@@ -466,6 +488,7 @@ async function processFile(file){
   }
   text=null;
   const html=parsed.html.replace(new RegExp(mark+'[0-9]+_','g'),token=>refs.get(token));
+  if(large && large.spans.size)return large.fallback();
   const raw=utf8.encode(html);
   const index={path:'index.html',blob:new Blob([raw],{type:'text/html;charset=utf-8'}),crc:crc32(raw)};
   const external=/<(?:script|img|source|video|audio|iframe|link)\b[^>]*?\s(?:src|href|poster)\s*=\s*["']?(?!data:|assets\/hl-|blob:|#|[\s"'])[^\s>"']/i.test(html);
@@ -476,12 +499,113 @@ async function processFile(file){
 }
 
 
-self.onmessage=({data})=>processFile(data).catch(e=>postMessage({type:'error',message:e.message}));
+// Bound text parsing independently of the input file size. Large binary strings
+// in media attributes and comparison JSON are represented by short stand-ins.
+const inputLimit=500*MiB, parseLimit=16*MiB, chunkSize=4*MiB;
+const base64Char=new Uint8Array(256);
+for(const ch of 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=\r\n\t ')
+ base64Char[ch.charCodeAt(0)]=1;
+function updateCRC(n,b){
+ for(let i=0;i<b.length;i++)n=(n>>>8)^crcTable[(n^b[i])&255];
+ return n;
+}
+async function extractSpan(file,{start,end},mime){
+ const parts=[],digests=[];
+ let carry='',crc=-1;
+ for(let pos=start;pos<end;pos+=chunkSize){
+  const stop=Math.min(end,pos+chunkSize);
+  const text=carry+(await file.slice(pos,stop).text()).replace(/[\r\n\t ]/g,'');
+  const cut=stop===end?text.length:text.length-text.length%4;
+  if(stop<end&&text.slice(0,cut).includes('='))throw Error();
+  carry=text.slice(cut);
+  const bytes=decode(text.slice(0,cut));
+  crc=updateCRC(crc,bytes);
+  parts.push(new Blob([bytes]));
+  if(crypto.subtle)digests.push(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).join('.'));
+ }
+ const blob=new Blob(parts,{type:mime});
+ if(!blob.size)throw Error();
+ return {blob,crc:(crc^-1)>>>0,digest:digests.length?digests.join('/'):String(start)};
+}
+// Keep the original as a standard, uncompressed index.html. The sidecar
+// supplies safe UTF-8 boundaries and an independent CRC per on-demand slice.
+async function paged(file){
+ const decoder=new TextDecoder('utf-8',{fatal:true}), records=[];
+ let running=-1,html=false,tail='',segmentCRC=-1,segmentSize=0;
+ for(let offset=0;offset<file.size;offset+=chunkSize){
+  const bytes=new Uint8Array(await file.slice(offset,offset+chunkSize).arrayBuffer());
+  let text;
+  try{text=tail+decoder.decode(bytes,{stream:offset+bytes.length<file.size})}
+  catch{throw Error('无法读取文件，请使用 UTF-8 编码的 HTML。')}
+  html ||= /<(?:!doctype\s+html|[a-z][\w:-]*[\s/>])/i.test(text);
+  if(/<base\b[^>]*\bhref\s*=/i.test(text))throw Error('请移除 base 地址并使用自包含的 HTML。');
+  tail=text.slice(-512);
+  running=updateCRC(running,bytes);
+  // Continue partial segments across the worker's I/O boundaries.
+  for(let i=0;i<bytes.length;i++){
+   if(segmentSize>=256*1024 && (bytes[i]&192)!==128){
+    records.push([offset+i,(segmentCRC^-1)>>>0]);
+    segmentSize=0;segmentCRC=-1;
+   }
+   segmentCRC=(segmentCRC>>>8)^crcTable[(segmentCRC^bytes[i])&255];
+   segmentSize++;
+  }
+  progress(30+Math.floor(60*(offset+bytes.length)/file.size),'正在建立静态分段预览');
+ }
+ if(!html)throw Error('没有识别到 HTML 标签，请检查文件内容。');
+ records.push([file.size,(segmentCRC^-1)>>>0]);
+ const raw=new Uint8Array(8*records.length),view=new DataView(raw.buffer);
+ records.forEach(([end,crc],i)=>{view.setUint32(i*8,end,true);view.setUint32(i*8+4,crc,true)});
+ const index={path:'index.html',blob:file,store:true,crc:(running^-1)>>>0};
+ const zip=await zipSite(index,[{path:'preview.crc',blob:new Blob([raw]),crc:crc32(raw)}]);
+ postMessage({type:'ready',paged:true,zip});
+}
+async function packDrive(file){
+ if(file.size>inputLimit)throw Error('HTML 文件超过 500 MiB。');
+ if(file.size<=parseLimit)return processFile(file);
+ const spans=new Map(),parts=[];
+ const marker=Array.from(crypto.getRandomValues(new Uint8Array(12)),n=>n.toString(16).padStart(2,'0')).join('');
+ let start=-1,previous=0,kept=0,head='';
+ for(let offset=0;offset<file.size;offset+=chunkSize){
+  const bytes=new Uint8Array(await file.slice(offset,offset+chunkSize).arrayBuffer());
+  for(let i=0;i<bytes.length;i++){
+   const c=bytes[i];
+   if(start!==-1){
+    if(base64Char[c]){
+     if(head.length<24&&c>32)head+=String.fromCharCode(c);
+     continue;
+    }
+    const end=offset+i;
+    if(end-start>=4096 && head.length===24 && (c===34||c===39||c===41||c===62||c===44)){
+     if(spans.size>=9999)return paged(file);
+     const value=head+marker+String(spans.size).padStart(8,'0');
+     spans.set(value,{start,end});
+     parts.push(file.slice(previous,start),value);
+     kept+=start-previous+value.length;
+     previous=end;
+    }
+    start=-1;
+   }
+   if(c===34||c===39||c===44){start=offset+i+1;head=''}
+  }
+  if(kept+(start<0?offset+bytes.length:start)-previous>parseLimit)return paged(file);
+  progress(1+Math.floor(7*(offset+bytes.length)/file.size),'正在分块扫描媒体');
+ }
+ parts.push(file.slice(previous));
+ const compact=new Blob(parts);
+ if(compact.size>parseLimit)return paged(file);
+ return processFile(compact,{marker,spans,fallback:()=>paged(file),async extract(key,mime){
+  const media=await extractSpan(file,spans.get(key),mime);
+  spans.delete(key);
+  return media;
+ }});
+}
+self.onmessage=({data})=>packDrive(data).catch(e=>postMessage({type:'error',message:e.message}));
 </script>
 <script src="./config.js"></script>
 <script>'use strict';
 const $=id=>document.getElementById(id);
-const MiB=1<<20, MAX=512*MiB;
+const MiB=1<<20, MAX=512*MiB, HTML_MAX=500*MiB, PAGE=256*1024;
 const mime={
  png:'image/png',jpg:'image/jpeg',webp:'image/webp',gif:'image/gif',avif:'image/avif',bmp:'image/bmp',
  mp4:'video/mp4',webm:'video/webm',ogv:'video/ogg',mov:'video/quicktime',mp3:'audio/mpeg',
@@ -494,8 +618,8 @@ const crcTable=Uint32Array.from({length:256},(_,n)=>{
  for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);
  return n>>>0;
 });
-function crc(bytes){
- let n=0xffffffff;
+function crc(bytes,previous=0){
+ let n=previous^0xffffffff;
  for(let i=0;i<bytes.length;i++)n=(n>>>8)^crcTable[(n^bytes[i])&255];
  return (n^0xffffffff)>>>0;
 }
@@ -534,8 +658,16 @@ async function openZip(size,range){
   const name=decode(cd.subarray(cursor+46,cursor+46+nameLen));
   const ext=name.split('.').pop();
   check(!files.has(name));
-  if(!i)check(name==='index.html'&&raw<=16*MiB&&length<=16*MiB&&[0,8].includes(method),'入口须是根目录的 index.html，解压后不能超过 16 MiB。');
-  else check(/^assets\/hl-\d{5}\.[a-z0-9]+$/.test(name)&&Object.hasOwn(mime,ext)&&method===0&&raw<=256*MiB);
+  if(!i){
+   check(name==='index.html'&&raw>0&&[0,8].includes(method));
+   if(raw>16*MiB)check(method===0&&raw<=HTML_MAX&&count===2,'大型入口需要分段索引，请使用新版 HTMLink 重新打包原 HTML。');
+   else check(length<=16*MiB);
+  }else if(entries[0].raw>16*MiB){
+   check(name==='preview.crc'&&method===0&&raw>0&&raw%8===0&&raw<=8*Math.ceil(entries[0].raw/PAGE));
+  }else{
+   check(/^assets\/hl-\d{5}\.[a-z0-9]+$/.test(name)&&Object.hasOwn(mime,ext)&&method===0);
+   check(raw<=HTML_MAX,name+' 超过单个媒体 500 MiB 上限。');
+  }
   if(method===0)check(length===raw);
   next=offset+30+nameLen+length;
   check(next<=start);
@@ -572,31 +704,116 @@ async function openZip(size,range){
    return bytes;
   }catch(e){blocks.delete(g.start);throw e;}
  }
- async function read(name){
-  const e=files.get(name);check(!!e);
-  const data=await block(e.group), pos=e.offset-e.group.start;
+ async function header(e,split){
+  const data=split?await range(e.offset,e.offset+30+e.nameLen):await block(e.group);
+  const pos=split?0:e.offset-e.group.start;
   const h=new DataView(data.buffer,data.byteOffset+pos,30);
   check(h.getUint32(0,true)===0x04034b50&&h.getUint16(6,true)===0&&h.getUint16(8,true)===e.method&&
    h.getUint32(14,true)===e.crc&&h.getUint32(18,true)===e.length&&h.getUint32(22,true)===e.raw&&
    h.getUint16(26,true)===e.nameLen&&!h.getUint16(28,true)&&decode(data.subarray(pos+30,pos+30+e.nameLen))===e.name);
-  let bytes=data.subarray(pos+30+e.nameLen,e.end-e.group.start);
+  return data.subarray(pos+30+e.nameLen,e.end-e.group.start);
+ }
+ async function read(name){
+  const e=files.get(name);check(!!e);
+  const split=e.method===0&&e.length>16*MiB;
+  let bytes=await header(e,split);
+  if(split){
+   const parts=[];
+   let sum=0;
+   for(let offset=e.end-e.raw;offset<e.end;offset+=8*MiB){
+    const piece=await range(offset,Math.min(offset+8*MiB,e.end));
+    sum=crc(piece,sum);parts.push(new Blob([piece]));
+   }
+   check(sum===e.crc,'媒体校验失败，请检查文件是否在查看时被替换。');
+   return new Blob(parts,{type:e.type});
+  }
   if(e.method===8)bytes=await bounded(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')),e.raw);
   check(crc(bytes)===e.crc,'报告校验失败，请检查文件是否在查看时被替换。');
   return new Blob([bytes],{type:e.type||'text/html;charset=utf-8'});
  }
- return {index:await read('index.html'),has:name=>name!=='index.html'&&files.has(name),read,count:count-1};
+ if(entries[0].raw>16*MiB){
+  const e=entries[0];
+  await header(e,true);
+  const table=new DataView(await (await read('preview.crc')).arrayBuffer());
+  const pages=[];
+  let from=0;
+  for(let i=0;i<table.byteLength;i+=8){
+   const to=table.getUint32(i,true);
+   check(to>from&&to<=e.raw&&to-from<=PAGE+3&&(to===e.raw||to-from>=PAGE),'分段索引不正确。');
+   pages.push({from,to,sum:table.getUint32(i+4,true)});from=to;
+  }
+  check(from===e.raw);
+  return {index:{size:e.raw},count:0,has:()=>false,pages:pages.length,async page(n){
+   check(Number.isInteger(n)&&n>=0&&n<pages.length);
+   const {from,to,sum}=pages[n],base=e.end-e.raw;
+   const piece=await range(base+from,base+to);
+   check(piece.length===to-from&&crc(piece)===sum,'预览分段校验失败，请重新打开报告。');
+   return decode(piece);
+  }};
+ }
+ return {index:await read('index.html'),bytes:name=>files.get(name)?.raw,has:name=>name!=='index.html'&&files.has(name),read,count:count-1};
 }
 
 let closeSession=null;
 async function showReport(source,name,remote=false,controller=null){
- const text=decode(new Uint8Array(await source.index.arrayBuffer()));
+ let stopped=false,dispose=null,current=0;
+ const controls=[$('prevPage'),$('segment'),$('nextPage')];
+ $('paging').hidden=!source.pages;
+ $('previewName').textContent=name;
+ if(!remote)$('meter').textContent='本地预览';
+ async function showPage(n){
+  if(stopped||!Number.isInteger(n)||n<0||n>=source.pages)return;
+  for(const el of controls)el.disabled=true;
+  try{
+   const text=await source.page(n);
+   if(stopped)return;
+   dispose?.();
+   dispose=mount(source,{text,staticOnly:true});
+   current=n;
+  }catch(e){
+   if(!stopped){$('viewer').close();say(e.message,true)}
+  }finally{
+   if(!stopped){
+    $('segment').value=current+1;
+    $('segment').disabled=false;
+    $('prevPage').disabled=current===0;
+    $('nextPage').disabled=current===source.pages-1;
+   }
+  }
+ }
+ if(source.pages){
+  $('segments').textContent=$('segment').max=source.pages;
+  $('prevPage').onclick=()=>showPage(current-1);
+  $('nextPage').onclick=()=>showPage(current+1);
+  $('segment').onchange=()=>{const input=$('segment');if(input.value&&input.validity.valid)showPage(input.valueAsNumber-1);else input.value=current+1};
+ }else{
+  const text=decode(new Uint8Array(await source.index.arrayBuffer()));
+  dispose=mount(source,text,remote);
+ }
+ closeSession=()=>{
+  stopped=true;controller?.abort();dispose?.();
+  $('prevPage').onclick=$('nextPage').onclick=$('segment').onchange=null;
+ };
+ $('viewer').showModal();
+ if(source.pages)await showPage(0);
+}
+function mount(source,payload,remote=false){
  const iframe=document.createElement('iframe');
  iframe.title='隔离报告预览';
  iframe.referrerPolicy='no-referrer';
  iframe.sandbox='allow-scripts';
- iframe.src='./viewer.html';
+ iframe.src='./viewer.html?v=2';
  const channel=new MessageChannel(),port=channel.port1;
- const queue=[],sent=new Set();
+ const queue=[],sent=new Set(),pending=[];
+ const loadButton=$('loadMedia');
+ function offerMedia(){
+  loadButton.hidden=!pending.length;
+  if(pending.length)loadButton.textContent='加载媒体 · '+size(source.bytes(pending[0]));
+ }
+ loadButton.onclick=()=>{
+  if(!pending.length||closed)return;
+  queue.push(pending.shift());offerMedia();pump();
+ };
  let active=0,closed=false;
  const fail=e=>{
   if(closed)return;
@@ -615,19 +832,17 @@ async function showReport(source,name,remote=false,controller=null){
  port.onmessage=({data:path})=>{
   if(path==='render-error'){fail(Error('报告内容不符合安全预览要求。'));return;}
   if(typeof path!=='string'||!source.has(path)||sent.has(path))return;
-  sent.add(path);queue.push(path);pump();
+  sent.add(path);
+  if(remote&&source.bytes(path)>32*MiB){pending.push(path);offerMedia();return}
+  queue.push(path);pump();
  };
  iframe.onload=()=>{
   if(closed)return;
   iframe.onload=null;
-  iframe.contentWindow.postMessage(text,'*',[channel.port2]);
+  iframe.contentWindow.postMessage(payload,'*',[channel.port2]);
  };
- $('previewName').textContent=name;
- if(!remote)$('meter').textContent='本地预览';
- closeSession=()=>{
-  closed=true;controller?.abort();port.close();iframe.remove();
- };
- $('viewer').append(iframe);$('viewer').showModal();
+ $('viewer').append(iframe);
+ return ()=>{closed=true;loadButton.onclick=null;loadButton.hidden=true;port.close();iframe.remove()};
 }
 $('closePreview').onclick=()=>$('viewer').close();
 $('viewer').onclose=()=>{closeSession?.();closeSession=null;};
@@ -635,6 +850,7 @@ $('viewer').onclose=()=>{closeSession?.();closeSession=null;};
 const api='https://www.googleapis.com/drive/v3/';
 const scopes='https://www.googleapis.com/auth/drive.file';
 const idPattern=/^[a-zA-Z0-9_-]{10,180}$/;
+let chooseAccount=false;
 let token='',expires=0,account='',generation=0;
 const scripts=new Map();
 function library(url){
@@ -663,13 +879,13 @@ async function login(){
   const client=google.accounts.oauth2.initTokenClient({client_id:config.clientId,scope:scopes,
    include_granted_scopes:false,error_callback:failed,
    callback:r=>r.access_token&&google.accounts.oauth2.hasGrantedAllScopes(r,scopes)?resolve(r):failed()});
-  client.requestAccessToken({prompt:'select_account'});
+  client.requestAccessToken({prompt:chooseAccount?'select_account':''});
  });
  check(current===generation);
  token=access.access_token;expires=Date.now()+(Number(access.expires_in)-45)*1000;
  try{
   const about=await jsonAPI('about?fields=user(emailAddress)');
-  account=about.user.emailAddress||'Google Drive';
+  account=about.user.emailAddress||'Google Drive';chooseAccount=false;
   updateLogin();
  }catch(e){signout();throw e}
 }
@@ -758,13 +974,14 @@ async function remoteSource(file,controller){
   return bytes;
  });
 }
-async function pickFile(){
- check(config.pickerKey,'请在连接设置中配置受限的 Google Picker API Key。');
+async function pickFile(wanted){
+ check(config.pickerKey,'站点尚未启用文件选择功能，请联系管理员。');
  await login();
  await library('https://apis.google.com/js/api.js');
  await new Promise((resolve,reject)=>gapi.load('picker',{callback:resolve,onerror:()=>reject(Error('无法加载 Google 选择器。'))}));
  return new Promise(resolve=>{
   const view=new google.picker.DocsView(google.picker.ViewId.DOCS).setMimeTypes('application/zip,application/x-zip-compressed');
+  if(wanted)view.setFileIds(wanted);
   new google.picker.PickerBuilder().setAppId(config.clientId.split('-')[0]).setOAuthToken(token)
    .setDeveloperKey(config.pickerKey).setOrigin(location.origin).addView(view)
    .setCallback(r=>{
@@ -777,8 +994,12 @@ async function pickFile(){
 const size=n=>n>=MiB?(n/MiB).toFixed(2)+' MiB':n>=1024?(n/1024).toFixed(1)+' KiB':n+' B';
 const configKey='HTMLink-Drive-config-v1';
 const targetId=/^#\/view\/([\w-]{10,180})$/.exec(location.hash)?.[1];
-let config=window.HTMLINK_CONFIG||{};
-try{config=JSON.parse(localStorage.getItem(configKey))||config}catch{}
+// A published configuration always takes precedence over previous browser tests.
+const siteConfig=window.HTMLINK_CONFIG||{};
+let config=siteConfig;
+if(!siteConfig.clientId){
+ try{config=JSON.parse(localStorage.getItem(configKey))||siteConfig}catch{}
+}
 let result,worker,busy=false,currentId='',fileName='',workerURL,watchdog;
 const say=(message,error=false)=>{
  $('status').textContent=message;$('status').classList.toggle('error',error);
@@ -792,7 +1013,7 @@ function reset(){
  $('original').textContent='';
  $('state').textContent='等待文件';$('state').className='';
  $('name').textContent='拖入 HTML 或报告包';
- $('detail').textContent='支持 HTML、HTM 和 HTMLink ZIP';
+ $('detail').textContent='HTML / HTM 上限 500 MiB · 支持 HTMLink ZIP';
  $('assetLabel').textContent='提取的媒体资源';
  $('choose').textContent='选择文件';
  $('target').textContent='默认仅自己可见。链接不会自动授予访问权限。';
@@ -801,12 +1022,21 @@ function reset(){
  updateLogin();say('');
 }
 function updateLogin(){
- $('login').textContent=validLogin()?'退出登录':'登录 Google';
+ const configured=!!config.clientId;
+ $('settings').hidden=!!siteConfig.clientId;
+ $('login').hidden=!configured;
+ $('login').textContent=validLogin()?'退出登录':'使用 Google 登录';
  $('login').title=account;
- $('setupTip').hidden=!!config.clientId;
+ $('setupTip').hidden=configured;
+ $('pickShared').hidden=!config.pickerKey||!validLogin();
+ $('pickMine').hidden=!config.pickerKey;
+ $('view').disabled=busy||!configured;
+ if(!configured)$('remoteHint').textContent='此站点尚未启用 Google Drive，请联系站点管理员。';
+ else if($('remoteHint').textContent.includes('此站点尚未'))$('remoteHint').textContent='如 Google 提示，请选择链接对应的报告。';
  $('view').textContent=validLogin()?'打开报告':'登录并查看';
- for(const id of ['choose','settings','login','multi','pickShared','pickMine','grant','view','openConfig'])if($(id))$(id).disabled=busy;
- for(const id of ['upload','preview','save'])$(id).disabled=busy||!result;
+ for(const id of ['choose','settings','login','multi','pickShared','pickMine','grant'])if($(id))$(id).disabled=busy;
+ $('upload').disabled=busy||!result||!configured;
+ for(const id of ['preview','save'])$(id).disabled=busy||!result;
 }
 async function guarded(fn){
  if(busy)return;
@@ -824,9 +1054,10 @@ function initGoogle(){
  updateLogin();
  if(config.clientId)library('https://accounts.google.com/gsi/client').catch(e=>say(e.message,true));
 }
-$('settings').onclick=$('openConfig').onclick=settings;
+$('settings').onclick=()=>{if(!siteConfig.clientId)settings()};
 $('dismiss').onclick=()=>$('config').close();
 $('apply').onclick=()=>{
+ if(siteConfig.clientId)return;
  const clientId=$('client').value.trim(),pickerKey=$('key').value.trim();
  if(!/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(clientId)||pickerKey&&!/^AIza[\w-]{30,55}$/.test(pickerKey)){
   $('configError').textContent='请输入 Web 客户端 ID 和有效的浏览器 API Key。';return;
@@ -834,15 +1065,15 @@ $('apply').onclick=()=>{
  try{localStorage.setItem(configKey,JSON.stringify({clientId,pickerKey}))}catch{
   $('configError').textContent='浏览器禁止保存设置。';return;
  }
- config={clientId,pickerKey};signout();$('config').close();initGoogle();say('配置已保存，点击「登录 Google」完成授权。');
+ config={clientId,pickerKey};signout();$('config').close();initGoogle();say('配置已保存，点击「使用 Google 登录」完成授权。');
 };
-$('forget').onclick=()=>{localStorage.removeItem(configKey);config=window.HTMLINK_CONFIG||{};signout();$('config').close();initGoogle()};
+$('forget').onclick=()=>{localStorage.removeItem(configKey);config=siteConfig;signout();$('config').close();initGoogle()};
 function connected(fn){
- if(!config.clientId)return settings();
+ if(!config.clientId)return say('站点尚未启用 Google Drive。',true);
  return guarded(fn);
 }
 $('login').onclick=()=>connected(async()=>{
- if(validLogin()){signout();say('已结束本页会话。');return}
+ if(validLogin()){chooseAccount=true;signout();say('已结束本页会话。');return}
  await login();say('已连接 '+account);
 });
 function ready(data,file){
@@ -858,13 +1089,20 @@ function ready(data,file){
  $('choose').textContent='更换文件';$('progress').hidden=true;
  $('target').textContent='上传 '+size(data.zip.size)+'，默认仅自己可见。';
  $('notice').hidden=false;
- $('notice').textContent=(data.external?'外部资源不会加载。':'')+'安全预览默认禁用报告脚本，仅启用已审核的交互模板。保存的 ZIP 仍含原始脚本。';
+ if(data.source.pages){
+  $('detail').textContent='静态分段预览 · 共 '+data.source.pages+' 段';
+  $('assetLabel').textContent='媒体保留在原文中';
+  $('assetSize').textContent='未拆分';
+ }
+ $('notice').textContent=data.source.pages?'原文完整保存在 ZIP 中。预览按段读取，跨段排版、内嵌媒体和脚本交互可能无法显示。请勿直接运行来源不明的原文。':(data.external?'外部资源不会加载。':'')+'安全预览默认禁用报告脚本，仅启用已审核的交互模板。保存的 ZIP 仍含原始脚本。';
  updateLogin();
 }
 function select(file){
  if(!file||busy||targetId||document.querySelector('dialog[open]'))return;
  reset();
- if(file.size>MAX||!file.size||!(/\.(html?|zip)$/i.test(file.name)))return say('请选择 512 MiB 以内的 HTML 或 HTMLink ZIP。',true);
+ if(!file.size||!(/\.(html?|zip)$/i.test(file.name)))return say('请选择非空 HTML、HTM 或 HTMLink ZIP。',true);
+ const limit=/\.zip$/i.test(file.name)?MAX:HTML_MAX;
+ if(file.size>limit)return say('文件大小为 '+file.size.toLocaleString()+' 字节，超出 '+limit/MiB+' MiB 上限。',true);
  if(/\.zip$/i.test(file.name))return guarded(async()=>{
   const source=await openZip(file.size,async(a,b)=>new Uint8Array(await file.slice(a,b).arrayBuffer()));
   ready({source,zip:file},file);
@@ -881,13 +1119,20 @@ function select(file){
   }
   reset();
   if(data.type==='error')return say(data.message,true);
-  if(data.index.size>16*MiB||data.zip.size>MAX||data.assets.length>9999||data.assets.some(a=>a.blob.size>256*MiB))
-   return say('打包结果超过安全预览上限，请拆分报告。入口上限 16 MiB，单个媒体上限 256 MiB。',true);
+  if(data.zip.size>MAX)return say('报告包为 '+size(data.zip.size)+'，超过 ZIP 上限 512 MiB。',true);
+  if(data.paged)return guarded(async()=>{
+   const source=await openZip(data.zip.size,async(a,b)=>new Uint8Array(await data.zip.slice(a,b).arrayBuffer()));
+   ready({source,zip:data.zip},file);
+  });
+  if(data.assets.length>9999)return say('共提取 '+data.assets.length+' 个资源，超过 9,999 个上限。',true);
+  if(data.index.size>16*MiB)return say('入口为 '+size(data.index.size)+'，未生成分段索引。请重新选择原文件。',true);
+  const oversized=data.assets.find(a=>a.blob.size>HTML_MAX);
+  if(oversized)return say(oversized.path+' 为 '+size(oversized.blob.size)+'，超过 500 MiB。',true);
   const map=new Map(data.assets.map(a=>[a.path,a.blob]));
   ready({...data,source:{index:data.index,count:map.size,has:path=>map.has(path),read:async path=>map.get(path)}},file);
  };
  w.onerror=()=>{if(worker===w){reset();say('本地处理失败，请检查可用内存。',true)}};
- watchdog=setTimeout(()=>{if(worker===w){reset();say('处理超时，请拆分文件后再试。',true)}},120000);
+ watchdog=setTimeout(()=>{if(worker===w){reset();say('处理超时，请拆分文件后再试。',true)}},300000);
  w.postMessage(file);
 }
 $('choose').onclick=()=>worker?reset():$('file').click();
@@ -935,23 +1180,32 @@ $('grant').onclick=()=>guarded(async()=>{
  await grantReader(currentId,email);
  say('已授予 '+email+' 只读权限。请复制报告链接发给对方。');
 });
-async function view(id){
+async function view(id,offerPicker=false){
  await login();
  $('remoteHint').textContent='正在核对 Drive 权限并读取报告目录…';
  const controller=new AbortController();
  try{
-  const file=await metadata(id);
+  let file;
+  try{file=await metadata(id)}
+  catch(e){
+   if(!offerPicker||e.status!==404||!config.pickerKey)throw e;
+   $('remoteHint').textContent='请在 Google 选择器中确认此报告。若列表为空，请检查账号和分享权限。';
+   const selected=await pickFile(id);
+   if(!selected){$('remoteHint').textContent='已取消选择，可重新打开报告。';return}
+   check(selected===id,'选择的文件与链接不一致。');
+   file=await metadata(id);
+  }
   $('remoteName').textContent=file.name;
   const source=await remoteSource(file,controller);
-  $('remoteHint').textContent='完整报告 '+size(Number(file.size))+'。图片按组加载，视频按所选片段读取。';
+  $('remoteHint').textContent='完整报告 '+size(Number(file.size))+(source.pages?'。静态预览按段读取，跨段排版和内嵌媒体可能无法显示。':'。图片按组加载，视频按所选片段读取。');
   await showReport(source,file.name,true,controller);
  }catch(e){
   controller.abort();$('remoteHint').textContent='请检查分享权限，并通过选择器授权同一个文件。';throw e;
  }
 }
-$('view').onclick=()=>connected(()=>view(targetId));
+$('view').onclick=()=>connected(()=>view(targetId,true));
 $('pickMine').onclick=$('pickShared').onclick=()=>connected(async()=>{
- const id=await pickFile();
+ const id=await pickFile(targetId);
  if(!id)return;
  check(!targetId||id===targetId,'选择的文件与链接不一致，请重新选择。');
  if(!targetId)receipt(await metadata(id));

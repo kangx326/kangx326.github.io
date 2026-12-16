@@ -1,4 +1,4 @@
-<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src blob:; media-src blob:; style-src 'unsafe-inline'; connect-src 'none'; script-src 'sha256-pQvQf+WT3ZfVSmsOFElbfgarMfM3K+CaOT5ZAJ0Sijg=' 'sha256-U6wBCcS5d9GCJC7kKCkpeSDsA+2xNpFqtdAHPCjk3uY='"><meta name="referrer" content="no-referrer"><title>HTMLink</title><body><script>'use strict';
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src blob:; media-src blob:; style-src 'unsafe-inline'; connect-src 'none'; script-src 'sha256-GKQVJPLQ+AyWantI3oxy6MW4wjZaZTlUYOZIaih66qU=' 'sha256-U6wBCcS5d9GCJC7kKCkpeSDsA+2xNpFqtdAHPCjk3uY='"><meta name="referrer" content="no-referrer"><title>HTMLink</title><body><script>'use strict';
 // No OAuth state, file ids or general network interface enters this frame.
 (() => {
 if (top===self || self.origin!=='null')return;
@@ -33,10 +33,10 @@ const observer=new IntersectionObserver(records=>{
   target.src=target.dataset.asset;
  }
 },{rootMargin:'300px'});
-async function render(text){
+async function render(text,staticOnly){
  const t=document.createElement('template');
  t.innerHTML=text;
- const approved=t.content.querySelector('script#longData[type="application/json"]');
+ const approved=!staticOnly&&t.content.querySelector('script#longData[type="application/json"]');
  const candidate=t.content.querySelector('script:not([type]):not([src])');
  const digest=candidate&&new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(candidate.textContent)));
  const interactive=approved&&digest&&Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')==='53ac0109c4b977d182242ee42829297920ec03edb136916ab5d0073c28e4dee6';
@@ -98,8 +98,10 @@ async function render(text){
  }
 }
 window.addEventListener('message',function receive(e){
+ const staticOnly=e.data?.staticOnly===true;
+ const text=staticOnly?e.data.text:e.data;
  if(e.source!==parent||e.origin!==trustedParent||!e.ports[0]||
-    typeof e.data!=='string'||e.data.length>16*1024*1024)return;
+    typeof text!=='string'||text.length>(staticOnly?256*1024+3:16*1024*1024))return;
  window.removeEventListener('message',receive);
  port=e.ports[0];
  port.onmessage=({data})=>{
@@ -109,7 +111,7 @@ window.addEventListener('message',function receive(e){
   urls.set(data.path,url);jobs.delete(data.path);
   for(const cb of cbs)cb(url);
  };
- render(e.data).catch(()=>port.postMessage('render-error'));
+ render(text,staticOnly).catch(()=>port.postMessage('render-error'));
 });
 })();
 </script></body>
