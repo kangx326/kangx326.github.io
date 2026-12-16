@@ -1,0 +1,968 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'sha256-PkhCmDTZVSTqSjbddaTnNIRedBp7opH/TKjmXKZUpwM=' https://accounts.google.com/gsi/client https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https://accounts.google.com; frame-src 'self' https://accounts.google.com https://docs.google.com https://drive.google.com; worker-src blob:; connect-src 'self' https://accounts.google.com https://www.googleapis.com https://content.googleapis.com https://apis.google.com">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin">
+<link rel="icon" href="data:,">
+<title>HTMLink · Drive 报告分享</title>
+<style>:root{--ink:#18233e;--muted:#606d86;--line:#dfe4f1;--blue:#4854dc;--soft:#eff1ff;--green:#087765}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:linear-gradient(155deg,#f0f3ff,transparent 56%),#f6f8fc;min-height:100vh;font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+svg{width:19px;height:19px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linejoin:round;stroke-linecap:round;flex-shrink:0}
+.symbols{position:absolute;width:0;height:0}
+header{background:#fff;border-bottom:1px solid var(--line)}
+main,.bar{width:min(1024px,92%);margin:auto}
+.bar,.row,.brand,.local,button,.btn,.share,footer{display:flex;align-items:center;gap:10px}
+.bar{height:74px;gap:22px}
+.brand{font-size:24px;font-weight:760;letter-spacing:-1px}
+.logo{color:white;width:37px;height:37px;background:var(--blue);border-radius:11px;padding:6px}
+.edition{padding-left:20px;border-left:1px solid var(--line);color:var(--muted)}
+.local{margin-left:auto;color:var(--green);gap:6px;font-size:14px}
+main{padding:clamp(32px,6.5vh,72px) 0 30px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(27px,3.6vw,38px);letter-spacing:-.035em;line-height:1.3}
+h2{font-size:19px;line-height:1.5}
+p,small,footer{color:var(--muted)}
+.lead{margin:10px 0 27px;font-size:16px}
+.desk,.share,dialog{border:1px solid var(--line);border-radius:21px;background:white;box-shadow:0 12px 40px #2d39750a}
+.desk{padding:23px;display:grid;grid-template-columns:1.1fr 1fr;gap:32px}
+#drop{background:radial-gradient(#dce2fa 0.85px,transparent 1px) 0 0/16px 16px,#f6f7ff;border:2px dashed #bdc6fa;border-radius:15px;display:flex;align-items:center;justify-content:center;flex-direction:column;min-width:0;text-align:center;padding:26px 12px}
+#drop.hover{border-color:var(--blue);background:#e8edff}
+.art{width:184px;height:auto;stroke:none;margin-bottom:14px}
+#name{font-size:21px;overflow-wrap:anywhere;max-width:100%}
+#detail{font-size:14px;margin:6px 0 20px;overflow-wrap:anywhere}
+progress{width:min(300px,85%);height:8px;margin:0 0 16px;accent-color:var(--blue)}
+button,.btn{cursor:pointer;font:inherit;font-weight:600;line-height:1.25;text-decoration:none;justify-content:center;padding:0 20px;height:46px;color:var(--blue);border:1px solid #d1d7ef;background:white;border-radius:10px;white-space:nowrap;gap:8px}
+button:hover,.btn:hover{background:var(--soft);border-color:#acb5ff}
+.primary{background:var(--blue);border:none;color:white;box-shadow:0 4px 12px #4751c822}
+.primary:hover{background:#3741c6}
+#choose{min-width:140px}
+.plain,.plain:hover{border:none;padding:0;height:auto;background:none}
+.plain:hover,a:hover{text-decoration:underline}
+button:disabled{opacity:.46;pointer-events:none;box-shadow:none}
+a{color:var(--blue)}
+.output{padding:13px 14px 13px 0}
+.row>:last-child{margin-left:auto}
+#state{background:#f1f4f9;color:var(--muted);font-size:13px;padding:4px 12px;border-radius:50px}
+#state.ready{background:#def8ed;color:var(--green)}
+.entries{margin:17px 0;border-block:1px solid var(--line);padding:8px 0}
+.entries .row{padding:12px 0;gap:13px;font-weight:600}
+.entries svg{width:40px;height:40px;padding:9px;border-radius:10px;color:var(--blue);background:var(--soft)}
+.entries .row+.row svg{color:var(--green);background:#e4f7f3}
+small{display:block;font-size:13px;font-weight:400}
+.entries b{font-size:14px;white-space:nowrap}
+.total{font-weight:600;font-variant-numeric:tabular-nums}
+strong{font-size:24px;letter-spacing:-.025em}
+.actions{display:grid;grid-template-columns:1fr 1.12fr;gap:12px;margin-top:21px}
+.share{margin-top:20px;padding:24px 34px;gap:20px}
+.share h2{font-size:17px}
+.share p{margin-top:5px;font-size:14px}
+.share a{margin-left:auto}
+footer{font-size:13px;padding:19px 3px;justify-content:space-between}
+#notice{margin-top:16px;padding:12px 18px;border:1px solid #f3d89f;border-radius:12px;background:#fffaef;color:#875115;white-space:pre-line}
+dialog{padding:27px 30px;color:var(--ink);width:min(530px,94%);max-height:92dvh}
+dialog::backdrop{background:#11193590}
+ol{padding-left:20px}
+li{margin:14px 0}
+dialog p{font-size:14px;margin-top:4px}
+#viewer{width:97vw;max-width:none;height:96dvh;max-height:none;padding:0;border:0;border-radius:12px;background:#1a2340;color:white;overflow:hidden}
+#viewer .row{height:52px;padding:0 14px 0 20px}
+#previewName{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#closePreview{height:34px;font-size:14px;padding:0 12px}
+iframe{display:block;border:0;width:100%;height:calc(100% - 52px);background:white}
+body:has(dialog[open]){overflow:hidden}
+@media(max-width:800px){
+ .desk{grid-template-columns:1fr;padding:16px;gap:16px}
+ .output{padding:4px}
+ .share{padding:20px;align-items:start;flex-direction:column;gap:14px}
+ .share a{margin-left:0}
+ .bar{height:64px;gap:14px}
+ .edition{display:none}
+ .art{width:120px;margin-bottom:6px}
+ #drop{padding:18px 10px}
+ .lead{margin-bottom:20px;font-size:15px}
+ #detail{margin-bottom:14px}
+ .actions button{padding:0 8px}
+ .entries{margin:12px 0}
+ .entries .row{gap:8px;padding:8px 0}
+ .brand{font-size:21px;gap:6px}
+ .local,#guide{font-size:13px}
+ .logo{width:32px;height:32px}
+ footer{align-items:start}
+}
+[hidden]{display:none!important}
+#settings,.share button{margin-left:auto}
+#login{height:40px}
+main{padding-top:34px}
+.share{padding:20px 28px}
+.share div{overflow-wrap:anywhere}
+#pickMine,#pickShared{margin-top:16px;font-size:14px}
+.tip,#status:not(:empty),.receipt{margin-top:16px;padding:16px 22px;border-radius:14px;background:#e8edff;color:#32419b}
+.tip button{display:inline}
+#status:not(:empty){background:#e0f5ee;color:var(--green);white-space:pre-line;overflow-wrap:anywhere}
+#status.error:not(:empty){background:#fff0e5;color:#993d15}
+.receipt{background:#fff;border:1px solid var(--line);color:var(--ink)}
+.receipt p{overflow-wrap:anywhere}
+.receipt .row,#config .row{margin:12px 0}
+input:not([type=file]){width:100%;min-width:0;padding:12px;font:15px system-ui;border:1px solid #cdd5ec;color:var(--ink);border-radius:10px}
+#config label{display:block;margin:12px 0 4px;font-size:14px}
+#configError{color:#b82f24}
+code{overflow-wrap:anywhere}
+#shared{margin-top:28px}
+.back{display:inline-block;margin-bottom:20px}
+#meter{font-size:13px;white-space:nowrap;color:#a1f3de}
+#previewName{flex:1;min-width:0}
+#viewer #closePreview{margin-left:6px}
+#viewer .row{padding-inline:10px}
+@media(max-width:800px){.share button{margin-left:0}.bar{gap:10px}#settings,#login{font-size:13px}#login{padding:0 10px}.row button{padding:0 9px}.share{padding:18px}#config{padding:17px}#meter{font-size:11px}}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 9 4c0 9-3 13-9 16-6-3-9-7-9-16zM8 12l3 3 5-6"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12 12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+</svg>
+<header><div class="bar">
+  <div class="brand"><svg class="logo"><use href="#code"/></svg>HTMLink</div>
+  <span class="edition">Drive 版</span>
+<button class="plain" id="settings">连接设置</button>
+<button id="login">登录 Google</button>
+</div></header>
+<main>
+  <div id="home">
+    <h1>分享交互式 HTML 报告</h1>
+    <p class="lead">在本地拆分图片和视频，确认预览后保存到自己的 Google Drive。</p>
+    <div class="desk">
+    <section id="drop">
+      <svg class="art" viewBox="0 0 200 135" aria-hidden="true">
+        <ellipse cx="99" cy="122" rx="75" ry="7" fill="#dfe3fb"/>
+        <g transform="rotate(-9 85 70)">
+          <rect x="37" y="20" width="111" height="87" rx="10" fill="#a4aeff"/>
+          <rect x="28" y="28" width="111" height="87" rx="10" fill="#d6dcff"/>
+        </g>
+        <rect x="49" y="23" width="116" height="89" rx="10" fill="#fff" stroke="#525bdc" stroke-width="2.7"/>
+        <path d="M49 45h116" stroke="#525bdc" stroke-width="2.7"/>
+        <g fill="#747bf3"><circle cx="60" cy="34" r="2.4"/><circle cx="68" cy="34" r="2.4"/><circle cx="76" cy="34" r="2.4"/></g>
+        <use href="#code" x="79" y="52" width="52" height="52" fill="none" stroke="#525bdc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <g transform="rotate(9 160 94)"><rect x="138" y="76" width="50" height="40" rx="9" fill="#24af9c" stroke="white" stroke-width="3"/><path d="m158 87 14 9-14 9z" fill="white"/></g>
+        <path d="M22 66v14m-7-7h14m142-64v12m-6-6h12" stroke="#828afa" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <input id="file" type="file" accept=".html,.htm,.zip,text/html,application/zip" hidden>
+      <small id="original"></small>
+      <h2 id="name">拖入 HTML 或报告包</h2>
+      <p id="detail">支持 HTML、HTM 和 HTMLink ZIP</p>
+      <progress id="progress" hidden max="100"></progress>
+      <button id="choose" class="primary">选择文件</button>
+    </section>
+    <section class="output">
+      <div class="row"><h2>打包结果</h2><span id="state" role="status">等待文件</span></div>
+      <div class="entries">
+        <div class="row"><svg><use href="#code"/></svg><div>index.html<small>网站入口</small></div><b id="pageSize">—</b></div>
+        <div class="row"><svg><use href="#folder"/></svg><div>assets/<small id="assetLabel">提取的媒体资源</small></div><b id="assetSize">—</b></div>
+      </div>
+      <div class="row total">ZIP 大小<strong id="zipSize">—</strong></div>
+      <div class="actions">
+        <button id="preview" disabled><svg><use href="#eye"/></svg>本地预览</button>
+        <button id="save" class="primary" disabled><svg><use href="#down"/></svg>保存 ZIP</button>
+      </div>
+    </section>
+  </div>
+  <div id="notice" role="alert" hidden></div>
+
+    <section class="share">
+      <div><h2>保存到 Google Drive</h2>
+      <p id="target">默认仅自己可见。链接不会自动授予访问权限。</p></div>
+      <button id="upload" class="primary" disabled>上传并生成链接 <svg><use href="#arrow"/></svg></button>
+    </section>
+    <button id="pickMine" class="plain">从 Google Drive 打开已有报告 ↗</button>
+  </div>
+  <section id="shared" hidden>
+    <a href="./" class="back">← 返回 HTMLink</a>
+    <h1>查看共享报告</h1>
+    <p class="lead">使用获准访问这份报告的 Google 账号登录。仅打开来源可信的内容。</p>
+    <div class="share">
+      <div><h2 id="remoteName">Google Drive 报告包</h2>
+      <p id="remoteHint">首次查看时，可能需要通过 Google 选择器再次选取该 ZIP。</p></div>
+      <button id="view" class="primary">登录并查看</button>
+    </div>
+    <p><button id="pickShared" class="plain">在 Google 选择器中授权报告</button></p>
+    <a id="driveFile" target="_blank" rel="noopener noreferrer">在 Drive 核对文件和访问权限 ↗</a>
+  </section>
+  <section class="receipt" id="receipt" hidden>
+    <h2>报告链接</h2>
+    <p id="saved"></p>
+    <div class="row"><input id="address" readonly aria-label="报告链接"><button id="copy">复制链接</button></div>
+    <p>仅已获权限的账号能打开。首次查看时，接收者可能需要在 Google 选择器中选择同一文件。</p>
+    <div class="row"><input id="recipient" type="email" placeholder="指定只读用户的 Google 邮箱" aria-label="接收者邮箱"><button id="grant">授予只读权限</button></div>
+    <a id="manage" target="_blank" rel="noopener noreferrer">在 Drive 管理权限 ↗</a>
+  </section>
+  <div id="status" role="status"></div>
+  <div class="tip" id="setupTip" hidden>可直接在本地预览和保存 ZIP。云端功能需要先完成 <button class="plain" id="openConfig">Google 连接设置</button>。</div>
+  <footer>文件不会上传到 GitHub。只有点击上传才会发送至 Drive。仅已审核的交互模板可运行脚本，请只打开可信文件。</footer>
+</main>
+<dialog id="config">
+  <div class="row"><h2>Google 连接设置</h2><button class="plain" id="dismiss">关闭</button></div>
+  <p>仅需公开的 Web 客户端 ID 和受限的浏览器 API Key。不要粘贴 OAuth 客户端密钥。设置仅保存在当前浏览器。</p>
+  <ol>
+    <li>在 <a href="https://console.cloud.google.com/apis/library" target="_blank" rel="noopener noreferrer">Google Cloud</a> 的同一项目启用 Google Drive API 和 Google Picker API。</li>
+    <li>配置同意屏幕和测试用户。创建 Web OAuth 客户端，添加已授权的 JavaScript 来源 <code id="origin"></code>。</li>
+    <li>创建 API Key，限制为本站来源，仅允许 Google Picker API。</li>
+  </ol>
+  <label for="client">Web OAuth Client ID</label><input id="client" placeholder="…apps.googleusercontent.com" autocomplete="off">
+  <label for="key">Picker API Key（选取已有文件时需要）</label><input id="key" autocomplete="off">
+  <p id="configError" role="alert"></p>
+  <div class="row"><button id="forget">清除本地设置</button><button id="apply" class="primary">保存设置</button></div>
+</dialog>
+<dialog id="viewer"><div class="row"><span id="previewName"></span><span id="meter" role="status"></span><button id="closePreview">退出预览</button></div></dialog>
+<script type="text/plain" id="worker-code">// Runs entirely in a dedicated worker. This file is inlined by build.py.
+'use strict';
+const utf8 = new TextEncoder();
+const MiB = 1024 * 1024;
+const mimeExt = {
+  'image/png':'png','image/jpeg':'jpg','image/jpg':'jpg','image/gif':'gif',
+  'image/webp':'webp','image/avif':'avif','image/bmp':'bmp',
+  'video/mp4':'mp4','video/webm':'webm','video/ogg':'ogv','video/quicktime':'mov',
+  'audio/mpeg':'mp3','audio/mp3':'mp3','audio/wav':'wav','audio/ogg':'ogg',
+  'audio/mp4':'m4a','audio/webm':'webm','audio/aac':'aac','audio/flac':'flac'
+};
+const progress = (value, label) => postMessage({type:'progress', value, label});
+const crcTable = Uint32Array.from({length:256}, (_,c) => {
+  for (let i=0;i<8;i++) c=(c>>>1)^((c&1)?0xedb88320:0);
+  return c>>>0;
+});
+function crc32(bytes) {
+  let crc=0xffffffff;
+  for (const byte of bytes) crc=(crc>>>8)^crcTable[(crc^byte)&255];
+  return (crc^0xffffffff)>>>0;
+}
+
+// Classic ZIP with ASCII paths, raw DEFLATE for the entry page when available,
+// and STORE for media files. Blob parts avoid a second contiguous archive buffer.
+async function zipSite(index, assets) {
+  const files=[index,...assets], body=[], directory=[];
+  if (files.length>65534) throw Error('资源数量超出 ZIP 格式上限，请拆分报告后重试。');
+  let offset=0, dirBytes=0;
+  for (const entry of files) {
+    const name=utf8.encode(entry.path);
+    const h=new DataView(new ArrayBuffer(30)), d=new DataView(new ArrayBuffer(46));
+    const size=entry.blob.size;
+    let payload=entry.blob, method=0;
+    if(entry===index && size<32*MiB && typeof CompressionStream!=='undefined'){
+      try {
+        const stream=payload.stream().pipeThrough(new CompressionStream('deflate-raw'));
+        const compressed=await new Response(stream).blob();
+        if(compressed.size<size){ payload=compressed; method=8; }
+      } catch { /* STORE works in browsers without deflate-raw. */ }
+    }
+    if(offset+payload.size>=0xffffffff) throw Error('压缩包过大，请拆分报告。');
+    h.setUint32(0,0x04034b50,true);
+    h.setUint16(4,20,true);
+    h.setUint16(8,method,true);
+    h.setUint16(12,0x5821,true); // 2024-01-01, reproducible, no local timestamps.
+    h.setUint32(14,entry.crc,true);
+    h.setUint32(18,payload.size,true);
+    h.setUint32(22,size,true);
+    h.setUint16(26,name.length,true);
+    d.setUint32(0,0x02014b50,true);
+    d.setUint16(4,20,true);
+    new Uint8Array(d.buffer,6,26).set(new Uint8Array(h.buffer,4));
+    d.setUint32(42,offset,true);
+    body.push(h.buffer,name,payload);
+    directory.push(d.buffer,name);
+    offset+=30+name.length+payload.size;
+    dirBytes+=46+name.length;
+  }
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);
+  end.setUint16(8,files.length,true);
+  end.setUint16(10,files.length,true);
+  end.setUint32(12,dirBytes,true);
+  end.setUint32(16,offset,true);
+  return new Blob([...body,...directory,end.buffer],{type:'application/zip'});
+}
+
+function decode(value) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(value);
+  const raw=atob(value), bytes=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+  return bytes;
+}
+
+// Recognize both the JSON structure AND its consuming script before converting
+// bare Base64 into URLs. Unknown JavaScript is left untouched.
+const videoCode=/const\s+str\s*=\s*atob\(d\[kind\]\.video\)\s*,\s*arr\s*=\s*new Uint8Array\(str\.length\);?\s*for\s*\(let i=0;i<str\.length;i\+\+\)\s*arr\[i\]=str\.charCodeAt\(i\);?\s*v\.src\s*=\s*URL\.createObjectURL\(new Blob\(\[arr\],\s*\{type:\s*['"]video\/mp4['"]\}\)\)/g;
+const pictureCode=/(\.src\s*=\s*)['"]data:image\/webp;base64,['"]\s*\+\s*(crop\[2\]|f\.ctrl\b|f\.cloud\b)/g;
+function comparison(text, mark) {
+  const tag=/<script\b[^>]{0,512}\btype\s*=\s*["']application\/json["'][^>]*>/i.exec(text);
+  if (!tag) return null;
+  const start=tag.index+tag[0].length, end=text.indexOf('<\/script>',start);
+  if(end<0) return null;
+  const tail=text.slice(end);
+  if([...tail.matchAll(videoCode)].length!==1 ||
+    [...tail.matchAll(pictureCode)].map(m=>m[2]).sort().join('|')!=='crop[2]|f.cloud|f.ctrl') return null;
+  const entries=new Map(), parts=[];
+  // Scan string boundaries directly. A quantified regexp over a multi-MiB
+  // string can overflow the regexp backtracking stack in Chromium.
+  let pos=start, cursor=start;
+  while(cursor<end) {
+    const quote=text.indexOf('"',cursor);
+    if(quote<0 || quote>=end) break;
+    const lo=quote+1;
+    let hi=lo;
+    for(;;){
+      hi=text.indexOf('"',hi);
+      if(hi<0 || hi>=end) return null;
+      let k=hi-1;
+      while(text[k]==='\\') k--;
+      if((hi-1-k)%2===0) break;
+      hi++;
+    }
+    cursor=hi+1;
+    if(hi-lo<32 || (hi-lo)%4 || !/^[a-zA-Z0-9+/]{24}$/.test(text.slice(lo,lo+24))) continue;
+    const magic=atob(text.slice(lo,lo+24));
+    let mime;
+    if(magic.startsWith('RIFF') && magic.slice(8,12)==='WEBP') mime='image/webp';
+    else if(magic.slice(4,8)==='ftyp') mime='video/mp4';
+    else continue;
+    const token=mark+entries.size+'_';
+    entries.set(token,{lo,hi,mime});
+    parts.push(text.slice(pos,lo),token);
+    pos=hi;
+  }
+  if(!entries.size) return null;
+  parts.push(text.slice(pos,end));
+  const masked=parts.join(''), used=new Set();
+  function check(key,type){
+    if(entries.get(key)?.mime!==type) throw Error('Unknown comparison field');
+    used.add(key);
+  }
+  try {
+    const data=JSON.parse(masked);
+    for(const item of data){
+      for(const f of item.frames){check(f.ctrl,'image/webp'); check(f.cloud,'image/webp');}
+      for(const variant of Object.values(item)){
+        if(!variant || typeof variant!=='object' || !('video' in variant)) continue;
+        check(variant.video,'video/mp4');
+        for(const crop of variant.crops) if(crop) check(crop[2],'image/webp');
+      }
+    }
+  }catch{return null;}
+  if(used.size!==entries.size) return null;
+  // The preview reuses one URL per asset across scene switches.
+  const script=tail.replace("if(v.src.startsWith('blob:'))URL.revokeObjectURL(v.src)",'')
+    .replace(videoCode,'v.src=d[kind].video').replace(pictureCode,'$1$2');
+  const html=text.slice(0,start)+masked+script;
+  return {html, entries, comparison:true};
+}
+
+function ordinary(text,mark){
+  // Mask first so large payloads never reach the HTML tag matcher.
+  const entries=new Map(), spans=new Map(), parts=[];
+  const header=/data:([a-z]+\/[a-z0-9.+-]+);base64,/ig;
+  const quoted=/[a-z0-9+/\r\n\t ]+={0,2}/iy, bare=/[a-z0-9+/]+={0,2}/iy;
+  let pos=0,match;
+  while((match=header.exec(text))){
+    const mime=match[1].toLowerCase();
+    if(!mimeExt[mime]) continue;
+    const lo=header.lastIndex;
+    // In an unquoted src the first space starts another attribute.
+    const payload=/=\s*$/.test(text.slice(Math.max(0,match.index-20),match.index))?bare:quoted;
+    payload.lastIndex=lo;
+    const value=payload.exec(text);
+    if(!value || !/["',)>\s]/.test(text[payload.lastIndex]||'')) continue;
+    let hi=payload.lastIndex;
+    const descriptor=/\s+(?:\d+w|[\d.]+x)\s*$/.exec(text.slice(Math.max(lo,hi-18),hi));
+    if(descriptor) hi-=descriptor[0].length;
+    const token=mark+spans.size+'_';
+    spans.set(token,{lo,hi,mime,start:match.index});
+    parts.push(text.slice(pos,match.index),token);
+    pos=hi;
+    header.lastIndex=hi;
+  }
+  if(!spans.size) return {html:text,entries};
+  parts.push(text.slice(pos));
+  const masked=parts.join('');
+  const ref=new RegExp(mark+'[0-9]+_','g');
+  function accept(s){
+    for(const [token] of s.matchAll(ref)) entries.set(token,spans.get(token));
+  }
+  function css(s){
+    for(const m of s.matchAll(/url\(\s*['"]?([^'")\s]+)['"]?\s*\)/ig)) accept(m[1]);
+  }
+  const tokens=/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>|<[a-z][\w:-]*(?:[^"'<>]|"[^"]*"|'[^']*')*>/gi;
+  const lazy=masked.replace(tokens,(tag,raw)=>{
+    if(tag.startsWith('<!--')) return tag;
+    if(raw){if(raw.toLowerCase()==='style') css(tag); return tag;}
+    const kind=/^<([\w:-]+)/.exec(tag)[1].toLowerCase();
+    const attrs=new Set();
+    for(const a of tag.matchAll(/\s+([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g)){
+      const name=a[1].toLowerCase(),v=a[2]??a[3]??a[4];
+      attrs.add(name);
+      if(name==='style') css(v);
+      if((name==='src'&&['img','source','video','audio'].includes(kind))||
+         (name==='srcset'&&['img','source'].includes(kind))||
+         (name==='poster'&&kind==='video')) accept(v);
+    }
+    // Preserve explicit author choices, including autoplay.
+    if(kind==='img' && tag.includes(mark) && !attrs.has('loading'))
+      return tag.replace(/^<img/i,'$& loading="lazy"');
+    if(['audio','video'].includes(kind) && !attrs.has('preload') && !/\sautoplay[\s=>]/i.test(tag))
+      return tag.replace(/^<(video|audio)/i,'$& preload="none"');
+    return tag;
+  });
+  const html=lazy.replace(ref,token=>{
+    if(entries.has(token))return token;
+    const {start,hi}=spans.get(token);
+    return text.slice(start,hi);
+  });
+  return {html,entries,skipped:spans.size-entries.size};
+}
+
+async function processFile(file){
+  if(!file.size) throw Error('文件为空，请重新选择。');
+  progress(3,'正在读取 HTML');
+  let text;
+  try { text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()); }
+  catch { throw Error('无法读取文件。请使用 UTF-8 编码的 HTML，或尝试较小的文件。'); }
+  if (!/<(?:!doctype\s+html|[a-z][\w:-]*[\s/>])/i.test(text)) throw Error('没有识别到 HTML 标签，请检查文件内容。');
+  if(/<base\b[^>]*\bhref\s*=/i.test(text)) throw Error('页面指定了 base 地址，无法保证相对路径正确。请移除 base 并使用自包含 HTML。');
+  progress(10,'正在识别媒体和页面结构');
+  const mark='__hl'+crypto.getRandomValues(new Uint32Array(2)).join('')+'_';
+  const parsed=comparison(text,mark)||ordinary(text,mark);
+  const {entries}=parsed;
+  const refs=new Map(), known=new Map(), assets=[];
+  const counts={video:0,image:0,audio:0};
+  let invalid=0, done=0, last=0;
+  for(const [token,entry] of entries){
+    const {lo,hi,mime}=entry;
+    let bytes;
+    try {bytes=decode(text.slice(lo,hi));}
+    catch{
+      if(parsed.comparison) throw Error('报告中的媒体编码不完整，请检查源文件。');
+      refs.set(token,text.slice(entry.start,hi));
+      invalid++;continue;
+    }
+    counts[mime.split('/')[0]]++;
+    const crc=crc32(bytes);
+    const digest=crypto.subtle ? new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)).join('.') : token;
+    const id=mime+':'+digest;
+    if(!known.has(id)){
+      const path='assets/hl-'+String(assets.length+1).padStart(5,'0')+'.'+mimeExt[mime];
+      known.set(id,path);
+      assets.push({path,crc,blob:new Blob([bytes],{type:mime})});
+    }
+    refs.set(token,known.get(id));
+    done++;
+    if(performance.now()-last>90 || done===entries.size){
+      progress(15+Math.floor(74*done/entries.size),'正在提取资源 · '+done+' / '+entries.size);
+      last=performance.now();
+    }
+  }
+  text=null;
+  const html=parsed.html.replace(new RegExp(mark+'[0-9]+_','g'),token=>refs.get(token));
+  const raw=utf8.encode(html);
+  const index={path:'index.html',blob:new Blob([raw],{type:'text/html;charset=utf-8'}),crc:crc32(raw)};
+  const external=/<(?:script|img|source|video|audio|iframe|link)\b[^>]*?\s(?:src|href|poster)\s*=\s*["']?(?!data:|assets\/hl-|blob:|#|[\s"'])[^\s>"']/i.test(html);
+  progress(92,'正在生成 ZIP');
+  const zip=await zipSite(index,assets);
+  postMessage({type:'ready',index:index.blob,assets,indexCRC:index.crc,zip,
+    counts,duplicates:done-assets.length,skipped:(parsed.skipped||0)+invalid,external,comparison:!!parsed.comparison});
+}
+
+
+self.onmessage=({data})=>processFile(data).catch(e=>postMessage({type:'error',message:e.message}));
+</script>
+<script src="./config.js"></script>
+<script>'use strict';
+const $=id=>document.getElementById(id);
+const MiB=1<<20, MAX=512*MiB;
+const mime={
+ png:'image/png',jpg:'image/jpeg',webp:'image/webp',gif:'image/gif',avif:'image/avif',bmp:'image/bmp',
+ mp4:'video/mp4',webm:'video/webm',ogv:'video/ogg',mov:'video/quicktime',mp3:'audio/mpeg',
+ wav:'audio/wav',ogg:'audio/ogg',m4a:'audio/mp4',aac:'audio/aac',flac:'audio/flac'
+};
+function check(ok,msg='报告包结构不受支持或内容已损坏，请重新用 HTMLink 打包。'){
+ if(!ok)throw Error(msg);
+}
+const crcTable=Uint32Array.from({length:256},(_,n)=>{
+ for(let i=0;i<8;i++)n=(n>>>1)^((n&1)?0xedb88320:0);
+ return n>>>0;
+});
+function crc(bytes){
+ let n=0xffffffff;
+ for(let i=0;i<bytes.length;i++)n=(n>>>8)^crcTable[(n^bytes[i])&255];
+ return (n^0xffffffff)>>>0;
+}
+const decode=b=>new TextDecoder('utf-8',{fatal:true}).decode(b);
+async function bounded(stream,limit){
+ const reader=stream.getReader(), out=new Uint8Array(limit);
+ let used=0;
+ try{
+  while(true){
+   const {done,value}=await reader.read();
+   if(done)break;
+   check(used+value.length<=limit,'接收内容超过预定大小，已中止。');
+   out.set(value,used);used+=value.length;
+  }
+ }finally{await reader.cancel().catch(()=>{});}
+ check(used===limit);
+ return out;
+}
+// Accept only the layout generated by our packer. End offsets are exclusive.
+async function openZip(size,range){
+ check(Number.isSafeInteger(size)&&size>=100&&size<=MAX,'请选择 512 MiB 以内的 HTMLink 独立 ZIP。');
+ const end=await range(size-22,size);
+ const footer=new DataView(end.buffer,end.byteOffset,end.length);
+ const count=footer.getUint16(10,true),start=footer.getUint32(16,true),len=footer.getUint32(12,true);
+ check(footer.getUint32(0,true)===0x06054b50&&footer.getUint32(4,true)===0&&
+  count===footer.getUint16(8,true)&&count>0&&count<=10000&&len<=MiB&&
+  footer.getUint16(20,true)===0&&start+len===size-22);
+ const cd=await range(start,start+len);
+ const dir=new DataView(cd.buffer,cd.byteOffset,cd.length), files=new Map(),entries=[];
+ let cursor=0,next=0;
+ for(let i=0;i<count;i++){
+  const u=k=>dir.getUint32(cursor+k,true),v=k=>dir.getUint16(cursor+k,true);
+  check(cursor+46<=len&&u(0)===0x02014b50&&v(8)===0&&!v(30)&&!v(32)&&!v(34));
+  const nameLen=v(28),method=v(10),length=u(20),raw=u(24),offset=u(42);
+  check(offset===next&&length>0&&cursor+46+nameLen<=len);
+  const name=decode(cd.subarray(cursor+46,cursor+46+nameLen));
+  const ext=name.split('.').pop();
+  check(!files.has(name));
+  if(!i)check(name==='index.html'&&raw<=16*MiB&&length<=16*MiB&&[0,8].includes(method),'入口须是根目录的 index.html，解压后不能超过 16 MiB。');
+  else check(/^assets\/hl-\d{5}\.[a-z0-9]+$/.test(name)&&Object.hasOwn(mime,ext)&&method===0&&raw<=256*MiB);
+  if(method===0)check(length===raw);
+  next=offset+30+nameLen+length;
+  check(next<=start);
+  const entry={name,offset,end:next,nameLen,length,raw,method,crc:u(16),type:mime[ext],i};
+  files.set(name,entry);entries.push(entry);
+  cursor+=46+nameLen;
+ }
+ check(next===start&&cursor===len);
+ // Group neighboring small images, but never prefetch another video.
+ const blocks=new Map();
+ for(let i=0;i<count;){
+  let j=i+1;
+  if(entries[i].type?.startsWith('image/')){
+   while(j<count&&entries[j].type.startsWith('image/')&&entries[j].end-entries[i].offset<=MiB)j++;
+  }
+  for(let k=i;k<j;k++)entries[k].group={start:entries[i].offset,end:entries[j-1].end};
+  i=j;
+ }
+ let cached=0;
+ async function block(g){
+  if(blocks.has(g.start))return blocks.get(g.start);
+  const request=range(g.start,g.end);
+  blocks.set(g.start,request);
+  try{
+   const bytes=await request;
+   cached+=bytes.length;
+   while(cached>24*MiB&&blocks.size){
+    const [k,b]=Array.from(blocks).find(([,b])=>b.size)||[];
+    if(!b)break;
+    cached-=b.size;blocks.delete(k);
+   }
+   if(bytes.length>24*MiB){blocks.delete(g.start);cached-=bytes.length;}
+   else request.size=bytes.length;
+   return bytes;
+  }catch(e){blocks.delete(g.start);throw e;}
+ }
+ async function read(name){
+  const e=files.get(name);check(!!e);
+  const data=await block(e.group), pos=e.offset-e.group.start;
+  const h=new DataView(data.buffer,data.byteOffset+pos,30);
+  check(h.getUint32(0,true)===0x04034b50&&h.getUint16(6,true)===0&&h.getUint16(8,true)===e.method&&
+   h.getUint32(14,true)===e.crc&&h.getUint32(18,true)===e.length&&h.getUint32(22,true)===e.raw&&
+   h.getUint16(26,true)===e.nameLen&&!h.getUint16(28,true)&&decode(data.subarray(pos+30,pos+30+e.nameLen))===e.name);
+  let bytes=data.subarray(pos+30+e.nameLen,e.end-e.group.start);
+  if(e.method===8)bytes=await bounded(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')),e.raw);
+  check(crc(bytes)===e.crc,'报告校验失败，请检查文件是否在查看时被替换。');
+  return new Blob([bytes],{type:e.type||'text/html;charset=utf-8'});
+ }
+ return {index:await read('index.html'),has:name=>name!=='index.html'&&files.has(name),read,count:count-1};
+}
+
+let closeSession=null;
+async function showReport(source,name,remote=false,controller=null){
+ const text=decode(new Uint8Array(await source.index.arrayBuffer()));
+ const iframe=document.createElement('iframe');
+ iframe.title='隔离报告预览';
+ iframe.referrerPolicy='no-referrer';
+ iframe.sandbox='allow-scripts';
+ iframe.src='./viewer.html';
+ const channel=new MessageChannel(),port=channel.port1;
+ const queue=[],sent=new Set();
+ let active=0,closed=false;
+ const fail=e=>{
+  if(closed)return;
+  $('viewer').close();
+  say(e.message,true);
+ };
+ function pump(){
+  while(!closed&&active<4&&queue.length){
+   const path=queue.shift();
+   active++;
+   source.read(path).then(blob=>{
+    if(!closed)port.postMessage({path,blob});
+   }).catch(fail).finally(()=>{active--;pump()});
+  }
+ }
+ port.onmessage=({data:path})=>{
+  if(path==='render-error'){fail(Error('报告内容不符合安全预览要求。'));return;}
+  if(typeof path!=='string'||!source.has(path)||sent.has(path))return;
+  sent.add(path);queue.push(path);pump();
+ };
+ iframe.onload=()=>{
+  if(closed)return;
+  iframe.onload=null;
+  iframe.contentWindow.postMessage(text,'*',[channel.port2]);
+ };
+ $('previewName').textContent=name;
+ if(!remote)$('meter').textContent='本地预览';
+ closeSession=()=>{
+  closed=true;controller?.abort();port.close();iframe.remove();
+ };
+ $('viewer').append(iframe);$('viewer').showModal();
+}
+$('closePreview').onclick=()=>$('viewer').close();
+$('viewer').onclose=()=>{closeSession?.();closeSession=null;};
+
+const api='https://www.googleapis.com/drive/v3/';
+const scopes='https://www.googleapis.com/auth/drive.file';
+const idPattern=/^[a-zA-Z0-9_-]{10,180}$/;
+let token='',expires=0,account='',generation=0;
+const scripts=new Map();
+function library(url){
+ if(!scripts.has(url))scripts.set(url,new Promise((resolve,reject)=>{
+   const tag=document.createElement('script');
+   tag.onload=resolve;
+   tag.onerror=()=>{scripts.delete(url);reject(Error('无法加载 Google 服务，请检查网络。'))};
+   tag.src=url;document.head.append(tag);
+ }));
+ return scripts.get(url);
+}
+function validLogin(){return !!token&&Date.now()<expires}
+function signout(){
+ generation++;token='';expires=0;account='';
+ if($('viewer').open)$('viewer').close();
+ $('receipt').hidden=true;
+ updateLogin();
+}
+async function login(){
+ if(validLogin())return;
+ check(config.clientId,'请先完成 Google 连接设置。');
+ check(window.google?.accounts?.oauth2,'Google 登录组件还未就绪，请稍后再试。');
+ const current=generation;
+ const access=await new Promise((resolve,reject)=>{
+  const failed=()=>reject(Error('未完成授权，请检查浏览器弹窗设置、账号和 Google 应用访问权限。'));
+  const client=google.accounts.oauth2.initTokenClient({client_id:config.clientId,scope:scopes,
+   include_granted_scopes:false,error_callback:failed,
+   callback:r=>r.access_token&&google.accounts.oauth2.hasGrantedAllScopes(r,scopes)?resolve(r):failed()});
+  client.requestAccessToken({prompt:'select_account'});
+ });
+ check(current===generation);
+ token=access.access_token;expires=Date.now()+(Number(access.expires_in)-45)*1000;
+ try{
+  const about=await jsonAPI('about?fields=user(emailAddress)');
+  account=about.user.emailAddress||'Google Drive';
+  updateLogin();
+ }catch(e){signout();throw e}
+}
+class DriveError extends Error{
+ constructor(status){
+  super(({401:'授权已过期，请重新登录。',403:'没有访问权限，或组织限制了此操作。请检查账号和 Drive 权限。',
+   404:'未找到文件或应用尚未获得权限。请在 Google 选择器中选取收到的 ZIP。',429:'Drive 请求频率过高，请稍后再试。',
+   507:'Google Drive 剩余空间不足。'})[status]||'Drive 请求失败（HTTP '+status+'）。');
+  this.status=status;
+ }
+}
+async function driveRequest(url,options={},statuses=[200]){
+ const target=new URL(url);
+ check(target.origin==='https://www.googleapis.com'&&!target.username&&!target.password&&
+  (target.pathname.startsWith('/drive/v3/')||target.pathname.startsWith('/upload/drive/v3/')),'上传服务地址异常。');
+ if(!validLogin()){signout();throw new DriveError(401)}
+ const res=await fetch(target,{...options,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
+   headers:{...options.headers,Authorization:'Bearer '+token}});
+ if(res.status===401)signout();
+ if(!statuses.includes(res.status)){await res.body?.cancel();throw new DriveError(res.status)}
+ return res;
+}
+async function jsonAPI(path,body){
+ return (await driveRequest(api+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})).json();
+}
+const fields='id,name,size,mimeType,version,trashed,capabilities(canDownload,canShare)';
+async function metadata(id){
+ check(idPattern.test(id));
+ const file=await jsonAPI('files/'+id+'?supportsAllDrives=true&fields='+fields);
+ check(file.id===id&&!file.trashed&&Number(file.size)>0&&file.capabilities?.canDownload===true,
+ '需要具有下载权限的 ZIP 报告。');
+ return file;
+}
+async function uploadZip(zip,name,progress){
+ check(zip.size<=MAX,'文件超过当前版本的 512 MiB 上限。');
+ const res=await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size',{
+  method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/zip',
+   'X-Upload-Content-Length':String(zip.size)},
+  body:JSON.stringify({name,mimeType:'application/zip',appProperties:{htmlink:'1'}})});
+ const session=res.headers.get('location');
+ check(session&&new URL(session).origin==='https://www.googleapis.com'&&new URL(session).pathname==='/upload/drive/v3/files','没有可用的 Drive 上传会话。');
+ let offset=0,probe=false,retries=0;
+ while(offset<zip.size){
+  const end=Math.min(offset+8*MiB,zip.size);
+  const range=probe?'*/'+zip.size:offset+'-'+(end-1)+'/'+zip.size;
+  let r;
+  try{
+   r=await driveRequest(session,{method:'PUT',headers:{'Content-Type':'application/zip','Content-Range':'bytes '+range},
+    body:probe?new Blob([]):zip.slice(offset,end)},[200,201,308]);
+  }catch(e){
+   if(!(e instanceof TypeError||e.status>=500)||++retries>3)throw e;
+   probe=true;await new Promise(s=>setTimeout(s,750*2**retries));continue;
+  }
+  if(r.status!==308){
+   const out=await r.json();
+   check(idPattern.test(out.id)&&Number(out.size)===zip.size,'上传结果大小不符。');
+   return out;
+  }
+  const m=/^bytes=0-(\d+)$/.exec(r.headers.get('range')||'');
+  check(m||probe,'无法确认上传进度，已停止。');
+  const next=m?Number(m[1])+1:0;
+  check(next>=offset&&next<=end&&next<zip.size&&(next>offset||probe),'Drive 返回了异常的上传进度。');
+  if(next>offset)retries=0;
+  offset=next;probe=false;progress(offset);
+ }
+ throw Error('上传未完成。');
+}
+async function grantReader(id,email){
+ check(idPattern.test(id)&&/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email),'请输入一个 Google 账号邮箱。');
+ await jsonAPI('files/'+id+'/permissions?sendNotificationEmail=false&fields=id',
+   {type:'user',role:'reader',emailAddress:email});
+}
+async function remoteSource(file,controller){
+ const total=Number(file.size);
+ let downloaded=0;
+ const progress=()=>{$('meter').textContent=size(downloaded)+' / '+size(total)};
+ progress();
+ return openZip(total,async (lo,hi)=>{
+  check(lo>=0&&hi>lo&&hi<=total);
+  const res=await driveRequest(api+'files/'+file.id+'?alt=media&supportsAllDrives=true',
+   {headers:{Range:'bytes='+lo+'-'+(hi-1)},signal:controller.signal},[206]);
+  const range=res.headers.get('content-range');
+  check(!range||range==='bytes '+lo+'-'+(hi-1)+'/'+total,'Drive 文件范围不匹配。');
+  const bytes=await bounded(res.body,hi-lo);
+  downloaded+=bytes.length;progress();
+  return bytes;
+ });
+}
+async function pickFile(){
+ check(config.pickerKey,'请在连接设置中配置受限的 Google Picker API Key。');
+ await login();
+ await library('https://apis.google.com/js/api.js');
+ await new Promise((resolve,reject)=>gapi.load('picker',{callback:resolve,onerror:()=>reject(Error('无法加载 Google 选择器。'))}));
+ return new Promise(resolve=>{
+  const view=new google.picker.DocsView(google.picker.ViewId.DOCS).setMimeTypes('application/zip,application/x-zip-compressed');
+  new google.picker.PickerBuilder().setAppId(config.clientId.split('-')[0]).setOAuthToken(token)
+   .setDeveloperKey(config.pickerKey).setOrigin(location.origin).addView(view)
+   .setCallback(r=>{
+    if(r.action===google.picker.Action.PICKED)resolve(r.docs[0].id);
+    if(r.action===google.picker.Action.CANCEL)resolve(null);
+   }).build().setVisible(true);
+ });
+}
+
+const size=n=>n>=MiB?(n/MiB).toFixed(2)+' MiB':n>=1024?(n/1024).toFixed(1)+' KiB':n+' B';
+const configKey='HTMLink-Drive-config-v1';
+const targetId=/^#\/view\/([\w-]{10,180})$/.exec(location.hash)?.[1];
+let config=window.HTMLINK_CONFIG||{};
+try{config=JSON.parse(localStorage.getItem(configKey))||config}catch{}
+let result,worker,busy=false,currentId='',fileName='',workerURL,watchdog;
+const say=(message,error=false)=>{
+ $('status').textContent=message;$('status').classList.toggle('error',error);
+};
+function reset(){
+ clearTimeout(watchdog);worker?.terminate();worker=null;
+ if(workerURL)URL.revokeObjectURL(workerURL);
+ workerURL=null;
+ result=null;currentId='';
+ $('progress').hidden=true;$('file').value='';
+ $('original').textContent='';
+ $('state').textContent='等待文件';$('state').className='';
+ $('name').textContent='拖入 HTML 或报告包';
+ $('detail').textContent='支持 HTML、HTM 和 HTMLink ZIP';
+ $('assetLabel').textContent='提取的媒体资源';
+ $('choose').textContent='选择文件';
+ $('target').textContent='默认仅自己可见。链接不会自动授予访问权限。';
+ for(const id of ['zipSize','assetSize','pageSize'])$(id).textContent='—';
+ $('receipt').hidden=true;$('notice').hidden=true;$('recipient').value='';
+ updateLogin();say('');
+}
+function updateLogin(){
+ $('login').textContent=validLogin()?'退出登录':'登录 Google';
+ $('login').title=account;
+ $('setupTip').hidden=!!config.clientId;
+ $('view').textContent=validLogin()?'打开报告':'登录并查看';
+ for(const id of ['choose','settings','login','multi','pickShared','pickMine','grant','view','openConfig'])if($(id))$(id).disabled=busy;
+ for(const id of ['upload','preview','save'])$(id).disabled=busy||!result;
+}
+async function guarded(fn){
+ if(busy)return;
+ busy=true;updateLogin();say('');
+ try{await fn()}catch(e){
+  say(e instanceof TypeError?'无法完成请求，请检查网络或连接设置。':e.message,true);
+ }finally{busy=false;updateLogin()}
+}
+function settings(){
+ $('client').value=config.clientId||'';$('key').value=config.pickerKey||'';
+ $('origin').textContent=location.origin;
+ $('configError').textContent='';$('config').showModal();
+}
+function initGoogle(){
+ updateLogin();
+ if(config.clientId)library('https://accounts.google.com/gsi/client').catch(e=>say(e.message,true));
+}
+$('settings').onclick=$('openConfig').onclick=settings;
+$('dismiss').onclick=()=>$('config').close();
+$('apply').onclick=()=>{
+ const clientId=$('client').value.trim(),pickerKey=$('key').value.trim();
+ if(!/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(clientId)||pickerKey&&!/^AIza[\w-]{30,55}$/.test(pickerKey)){
+  $('configError').textContent='请输入 Web 客户端 ID 和有效的浏览器 API Key。';return;
+ }
+ try{localStorage.setItem(configKey,JSON.stringify({clientId,pickerKey}))}catch{
+  $('configError').textContent='浏览器禁止保存设置。';return;
+ }
+ config={clientId,pickerKey};signout();$('config').close();initGoogle();say('配置已保存，点击「登录 Google」完成授权。');
+};
+$('forget').onclick=()=>{localStorage.removeItem(configKey);config=window.HTMLINK_CONFIG||{};signout();$('config').close();initGoogle()};
+function connected(fn){
+ if(!config.clientId)return settings();
+ return guarded(fn);
+}
+$('login').onclick=()=>connected(async()=>{
+ if(validLogin()){signout();say('已结束本页会话。');return}
+ await login();say('已连接 '+account);
+});
+function ready(data,file){
+ result=data;fileName=file.name;
+ $('name').textContent=fileName;
+ $('original').textContent='原文件 '+size(file.size);
+ $('detail').textContent=data.counts?['视频 '+data.counts.video,'图片 '+data.counts.image,'音频 '+data.counts.audio,'去重 '+data.duplicates].join(' · '):'已读取报告目录';
+ $('state').textContent='已就绪';$('state').className='ready';
+ $('pageSize').textContent=size(data.source.index.size);
+ $('assetLabel').textContent=data.source.count+' 个独立资源';
+ $('assetSize').textContent=data.assets?size(data.assets.reduce((s,e)=>s+e.blob.size,0)):'按需加载';
+ $('zipSize').textContent=size(data.zip.size);
+ $('choose').textContent='更换文件';$('progress').hidden=true;
+ $('target').textContent='上传 '+size(data.zip.size)+'，默认仅自己可见。';
+ $('notice').hidden=false;
+ $('notice').textContent=(data.external?'外部资源不会加载。':'')+'安全预览默认禁用报告脚本，仅启用已审核的交互模板。保存的 ZIP 仍含原始脚本。';
+ updateLogin();
+}
+function select(file){
+ if(!file||busy||targetId||document.querySelector('dialog[open]'))return;
+ reset();
+ if(file.size>MAX||!file.size||!(/\.(html?|zip)$/i.test(file.name)))return say('请选择 512 MiB 以内的 HTML 或 HTMLink ZIP。',true);
+ if(/\.zip$/i.test(file.name))return guarded(async()=>{
+  const source=await openZip(file.size,async(a,b)=>new Uint8Array(await file.slice(a,b).arrayBuffer()));
+  ready({source,zip:file},file);
+ });
+ $('choose').textContent='取消处理';
+ $('progress').hidden=false;$('progress').value=0;
+ $('name').textContent=file.name;
+ workerURL=URL.createObjectURL(new Blob([$('worker-code').textContent],{type:'text/javascript'}));
+ const w=worker=new Worker(workerURL);
+ w.onmessage=({data})=>{
+  if(w!==worker)return;
+  if(data.type==='progress'){
+   $('progress').value=data.value;$('state').textContent=data.value+'%';$('detail').textContent=data.label;return;
+  }
+  reset();
+  if(data.type==='error')return say(data.message,true);
+  if(data.index.size>16*MiB||data.zip.size>MAX||data.assets.length>9999||data.assets.some(a=>a.blob.size>256*MiB))
+   return say('打包结果超过安全预览上限，请拆分报告。入口上限 16 MiB，单个媒体上限 256 MiB。',true);
+  const map=new Map(data.assets.map(a=>[a.path,a.blob]));
+  ready({...data,source:{index:data.index,count:map.size,has:path=>map.has(path),read:async path=>map.get(path)}},file);
+ };
+ w.onerror=()=>{if(worker===w){reset();say('本地处理失败，请检查可用内存。',true)}};
+ watchdog=setTimeout(()=>{if(worker===w){reset();say('处理超时，请拆分文件后再试。',true)}},120000);
+ w.postMessage(file);
+}
+$('choose').onclick=()=>worker?reset():$('file').click();
+$('file').onchange=()=>select($('file').files[0]);
+window.ondragover=e=>{e.preventDefault();$('drop').classList.add('hover')};
+window.ondragleave=e=>{if(!e.relatedTarget)$('drop').classList.remove('hover')};
+window.ondrop=e=>{e.preventDefault();$('drop').classList.remove('hover');select(e.dataTransfer.files[0])};
+$('preview').onclick=()=>guarded(()=>showReport(result.source,fileName));
+$('save').onclick=()=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(result.zip);
+ a.download=fileName.replace(/\.(html?|zip)$/i,'')+'.zip';a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+};
+const driveLink=id=>'https://drive.google.com/file/d/'+id+'/view';
+function receipt(file){
+ check(idPattern.test(file.id));currentId=file.id;
+ $('receipt').hidden=false;
+ $('address').value=location.origin+location.pathname+'#/view/'+file.id;
+ $('manage').href=driveLink(file.id);
+ $('saved').textContent=file.name+' · '+size(Number(file.size));
+ $('grant').parentElement.hidden=!file.capabilities?.canShare;
+ $('copy').textContent='复制链接';$('recipient').value='';
+ $('receipt').scrollIntoView({block:'nearest'});
+}
+$('upload').onclick=()=>connected(async()=>{
+ await login();
+ const name=fileName.replace(/\.(html?|zip)$/i,'')+'.zip';
+ if(!confirm('将 '+name+' 保存到 '+account+' 的云端硬盘？此操作不会授予其他人访问权限。'))return;
+ $('receipt').hidden=true;
+ say('正在启动上传…');
+ const out=await uploadZip(result.zip,name,n=>say('已上传 '+size(n)+' / '+size(result.zip.size)));
+ const meta=await metadata(out.id);
+ check(Number(meta.size)===result.zip.size,'上传完成，但文件大小核对失败。');
+ receipt(meta);say('已保存至 '+account+'。如需分享，请先授权接收者。');
+});
+$('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('address').value);$('copy').textContent='已复制'}
+ catch{$('address').select();say('链接已选中，请手动复制。')}
+};
+$('grant').onclick=()=>guarded(async()=>{
+ const email=$('recipient').value.trim();
+ check(validLogin(),'请重新登录后从 Drive 选择文件。');
+ check(email&&$('recipient').checkValidity(),'请输入有效邮箱。');
+ if(!confirm('为 '+email+' 开通此报告的只读和下载权限？不会发送邮件。'))return;
+ await grantReader(currentId,email);
+ say('已授予 '+email+' 只读权限。请复制报告链接发给对方。');
+});
+async function view(id){
+ await login();
+ $('remoteHint').textContent='正在核对 Drive 权限并读取报告目录…';
+ const controller=new AbortController();
+ try{
+  const file=await metadata(id);
+  $('remoteName').textContent=file.name;
+  const source=await remoteSource(file,controller);
+  $('remoteHint').textContent='完整报告 '+size(Number(file.size))+'。图片按组加载，视频按所选片段读取。';
+  await showReport(source,file.name,true,controller);
+ }catch(e){
+  controller.abort();$('remoteHint').textContent='请检查分享权限，并通过选择器授权同一个文件。';throw e;
+ }
+}
+$('view').onclick=()=>connected(()=>view(targetId));
+$('pickMine').onclick=$('pickShared').onclick=()=>connected(async()=>{
+ const id=await pickFile();
+ if(!id)return;
+ check(!targetId||id===targetId,'选择的文件与链接不一致，请重新选择。');
+ if(!targetId)receipt(await metadata(id));
+ await view(id);
+});
+if(window.top!==window.self){document.body.replaceChildren();throw Error('请在独立窗口打开。')}
+window.onhashchange=()=>location.reload();
+if(location.hash&&!targetId){history.replaceState(null,'',location.pathname);say('链接无效。',true)}
+if(targetId){
+ $('home').hidden=true;$('shared').hidden=false;$('driveFile').href=driveLink(targetId);
+}
+initGoogle();
+</script>
+</body></html>

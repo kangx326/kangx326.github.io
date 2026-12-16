@@ -1,0 +1,115 @@
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src blob:; media-src blob:; style-src 'unsafe-inline'; connect-src 'none'; script-src 'sha256-pQvQf+WT3ZfVSmsOFElbfgarMfM3K+CaOT5ZAJ0Sijg=' 'sha256-U6wBCcS5d9GCJC7kKCkpeSDsA+2xNpFqtdAHPCjk3uY='"><meta name="referrer" content="no-referrer"><title>HTMLink</title><body><script>'use strict';
+// No OAuth state, file ids or general network interface enters this frame.
+(() => {
+if (top===self || self.origin!=='null')return;
+const trustedParent=new URL(location.href).origin;
+const allowed='div span p section article aside header footer nav main figure figcaption label b i u em strong pre code small sup sub br hr ul ol li h1 h2 h3 h4 h5 h6 table thead tbody tfoot tr td th caption img picture video audio source canvas select option input button style details summary'.split(' ');
+const attrs=new Set('class id alt title aria-label lang dir type value min max step width height checked selected disabled controls muted loop playsinline preload colspan rowspan style data-kind data-t hidden'.split(' '));
+const asset=/^assets\/hl-\d{5}\.[a-z0-9]+$/;
+const urls=new Map(), jobs=new Map(),assignments=new WeakMap();
+let port;
+function load(path,cb){
+ if(!asset.test(path))return;
+ if(urls.has(path)){cb(urls.get(path));return;}
+ if(!jobs.has(path)){jobs.set(path,[]);port.postMessage(path)}
+ jobs.get(path).push(cb);
+}
+for(const proto of [HTMLImageElement.prototype,HTMLMediaElement.prototype,HTMLSourceElement.prototype]){
+ const descriptor=Object.getOwnPropertyDescriptor(proto,'src');
+ Object.defineProperty(proto,'src',{...descriptor,set(path){
+  assignments.set(this,path);
+  load(path,url=>{
+   if(assignments.get(this)!==path)return;
+   descriptor.set.call(this,url);
+   if(this instanceof HTMLMediaElement)this.load();
+   if(this instanceof HTMLSourceElement)this.parentElement?.load?.();
+  });
+ }});
+}
+const observer=new IntersectionObserver(records=>{
+ for(const {target,isIntersecting} of records){
+  if(!isIntersecting)continue;
+  observer.unobserve(target);
+  target.src=target.dataset.asset;
+ }
+},{rootMargin:'300px'});
+async function render(text){
+ const t=document.createElement('template');
+ t.innerHTML=text;
+ const approved=t.content.querySelector('script#longData[type="application/json"]');
+ const candidate=t.content.querySelector('script:not([type]):not([src])');
+ const digest=candidate&&new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(candidate.textContent)));
+ const interactive=approved&&digest&&Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')==='53ac0109c4b977d182242ee42829297920ec03edb136916ab5d0073c28e4dee6';
+ const ids=new Set();
+ let remaining=45000;
+ function append(src,parent,depth){
+  if(depth>80||--remaining<0)throw Error('报告结构太复杂。');
+  if(src.nodeType===Node.TEXT_NODE){parent.append(document.createTextNode(src.data));return;}
+  if(src.nodeType!==Node.ELEMENT_NODE||src.namespaceURI!=='http://www.w3.org/1999/xhtml')return;
+  const tag=src.localName;
+  if(['script','iframe','object','embed','template','form','link','meta','base'].includes(tag))return;
+  const el=document.createElement(allowed.includes(tag)?tag:'div');
+  if(tag==='input'&&!['checkbox','range','radio'].includes(src.getAttribute('type')))return;
+  for(const {name,value} of src.attributes){
+   if(!attrs.has(name))continue;
+   if(name==='id'){
+    if(value==='longData'||ids.has(value))continue;
+    ids.add(value);
+   }
+   if(['width','height'].includes(name)&&!(Number(value)>0&&Number(value)<=4096))continue;
+   if(name==='style'&&/url\s*\(|@import/i.test(value))continue;
+   el.setAttribute(name,value);
+  }
+  if(tag==='style'){
+   if(!/url\s*\(|@import/i.test(src.textContent))el.textContent=src.textContent;
+  }else{
+   for(const child of src.childNodes)append(child,el,depth+1);
+  }
+  parent.append(el);
+  const path=src.getAttribute('src');
+  if(path&&asset.test(path)&&['img','video','audio','source'].includes(tag)){
+   if(tag==='source')el.src=path;
+   else{el.dataset.asset=path;observer.observe(el);}
+  }
+  const poster=src.getAttribute('poster');
+  if(tag==='video'&&poster)load(poster,url=>el.poster=url);
+ }
+ const tree=document.createDocumentFragment();
+ for(const n of t.content.childNodes)append(n,tree,0);
+ document.body.replaceChildren(tree);
+ if(interactive){
+  const data=JSON.parse(approved.textContent);
+  // The reviewed comparison adapter uses table markup for these values.
+  if(!Array.isArray(data)||data.length>1000)throw Error();
+  for(const item of data){
+   if(!item||!Array.isArray(item.frames)||item.frames.length>10000)throw Error();
+   for(const key of Object.keys(item)){
+    const variant=item[key];
+    if(variant?.score&&!Array.isArray(variant.score))throw Error();
+    for(const cell of [item.name,item.cam,item.lidar,...(variant?.score||[])]){
+     if(!['number','string'].includes(typeof cell)||/[<>]/.test(String(cell)))throw Error();
+    }
+   }
+  }
+  const json=document.createElement('script');json.type='application/json';json.id='longData';
+  json.textContent=JSON.stringify(data);document.body.append(json);
+  // CSP only admits the exact reviewed script hash. No generic report script runs.
+  const script=document.createElement('script');script.textContent=candidate.textContent;document.body.append(script);
+ }
+}
+window.addEventListener('message',function receive(e){
+ if(e.source!==parent||e.origin!==trustedParent||!e.ports[0]||
+    typeof e.data!=='string'||e.data.length>16*1024*1024)return;
+ window.removeEventListener('message',receive);
+ port=e.ports[0];
+ port.onmessage=({data})=>{
+  const cbs=jobs.get(data.path);
+  if(!cbs||!(data.blob instanceof Blob))return;
+  const url=URL.createObjectURL(data.blob);
+  urls.set(data.path,url);jobs.delete(data.path);
+  for(const cb of cbs)cb(url);
+ };
+ render(e.data).catch(()=>port.postMessage('render-error'));
+});
+})();
+</script></body>
