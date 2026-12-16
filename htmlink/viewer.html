@@ -1,4 +1,4 @@
-<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src blob:; media-src blob:; style-src 'unsafe-inline'; connect-src 'none'; script-src 'sha256-LAqSj3ZXz9VpJll7od3Iif6vWpnFtEVdX6Xh8Vh8eUM=' 'sha256-U6wBCcS5d9GCJC7kKCkpeSDsA+2xNpFqtdAHPCjk3uY=' 'sha256-Ud92nHYBJzzpyDMYxdhATurfjJ5h2MQsJy8NCpsF5CQ=' 'sha256-WxBhYg9r/ni5R8rmOhFFejxYxMpEeSRtYD8dzNiyNu0='"><meta name="referrer" content="no-referrer"><title>HTMLink</title><body><script>'use strict';
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src blob:; media-src blob:; style-src 'unsafe-inline'; connect-src 'none'; script-src 'sha256-94dzutEoSi+dwZ/vPZPYUmmqpcXciDnfw8xSSoLVN5s=' 'sha256-U6wBCcS5d9GCJC7kKCkpeSDsA+2xNpFqtdAHPCjk3uY=' 'sha256-Ud92nHYBJzzpyDMYxdhATurfjJ5h2MQsJy8NCpsF5CQ=' 'sha256-WxBhYg9r/ni5R8rmOhFFejxYxMpEeSRtYD8dzNiyNu0='"><meta name="referrer" content="no-referrer"><title>HTMLink</title><body><script>'use strict';
 // No OAuth state, file ids or general network interface enters this frame.
 (() => {
 if (top===self || self.origin!=='null')return;
@@ -7,7 +7,19 @@ const allowed='div span p section article dl dt dd aside header footer nav main 
 const attrs=new Set('class id alt title aria-label lang dir type value min max step width height checked selected disabled controls muted loop playsinline preload colspan rowspan style data-kind data-static data-mode data-move data-t hidden'.split(' '));
 const asset=/^assets\/hl-\d{5}\.[a-z0-9]+$/;
 const urls=new Map(), jobs=new Map(),assignments=new WeakMap();
-let port;
+let port,quick=false;
+const delayed=new Map();
+function deliver(el){
+ const fn=delayed.get(el);
+ if(fn){delayed.delete(el);fn()}
+}
+function inView(el){
+ const rect=el.getBoundingClientRect();
+ return el.getClientRects().length&&rect.bottom>=0&&rect.top<innerHeight&&rect.right>=0&&rect.left<innerWidth;
+}
+const onscreen=new IntersectionObserver(records=>{
+ for(const {isIntersecting,target} of records)if(isIntersecting){onscreen.unobserve(target);deliver(target)}
+},{rootMargin:'100px'});
 function load(path,cb){
  if(!asset.test(path))return;
  if(urls.has(path)){cb(urls.get(path));return;}
@@ -86,17 +98,29 @@ async function render(text,staticOnly,root=document.body){
   }
   parent.append(el);
   if(tag==='video'||tag==='audio')el.preload='auto';
-  const path=src.getAttribute('src');
-  if(path&&asset.test(path)&&['img','video','audio','source'].includes(tag)){
-   el.src=path;
+  const path=src.getAttribute('src'),poster=src.getAttribute('poster');
+  const srcset=src.getAttribute('srcset');
+  if(path||poster||srcset){
+   const assign=()=>{
+    if(path&&asset.test(path)&&['img','video','audio','source'].includes(tag))el.src=path;
+    if((tag==='img'||tag==='source')&&srcset)imageSet(el,srcset);
+    if(tag==='video'&&poster)load(poster,url=>el.poster=url);
+   };
+   if(quick){
+    const node=tag==='source'?parent:el,prior=delayed.get(node);
+    delayed.set(node,()=>{prior?.();assign()});
+   }else assign();
   }
-  if((tag==='img'||tag==='source')&&src.hasAttribute('srcset'))imageSet(el,src.getAttribute('srcset'));
-  const poster=src.getAttribute('poster');
-  if(tag==='video'&&poster)load(poster,url=>el.poster=url);
  }
  const tree=document.createDocumentFragment();
  for(const n of t.content.childNodes)append(n,tree,0);
  root.replaceChildren(tree);
+ if(quick){
+  for(const el of delayed.keys()){
+   if(inView(el))deliver(el);
+   else onscreen.observe(el);
+  }
+ }
  if(multi){
   document.addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault()},true);
   for(const id of ['payload','longData','slowData']){
@@ -173,12 +197,14 @@ window.addEventListener('message',function receive(e){
   return;
  }
  const staticOnly=e.data?.staticOnly===true;
- const text=staticOnly?e.data.text:e.data;
+ quick=e.data?.quick===true;
+ const text=staticOnly||quick?e.data.text:e.data;
  if(e.source!==parent||e.origin!==trustedParent||!e.ports[0]||
     typeof text!=='string'||text.length>(staticOnly?256*1024+3:16*1024*1024))return;
  window.removeEventListener('message',receive);
  port=e.ports[0];
  port.onmessage=({data})=>{
+  if(data.preload){onscreen.disconnect();for(const el of delayed.keys())deliver(el);return}
   const cbs=jobs.get(data.path);
   if(!cbs||!(data.blob instanceof Blob))return;
   const url=URL.createObjectURL(data.blob);
@@ -194,7 +220,12 @@ window.addEventListener('message',function receive(e){
    if(!jobs.size&&!pending)break;
    await new Promise(resolve=>setTimeout(resolve,30));
   }
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  // Chrome can throttle animation frames while the sandbox is covered by
+  // the loading dialog. The media checks above still have to pass first.
+  await new Promise(resolve=>{
+   const t=setTimeout(resolve,60);
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{clearTimeout(t);resolve()}));
+  });
   port.postMessage('ready');
  }).catch(()=>port.postMessage('render-error'));
 });
