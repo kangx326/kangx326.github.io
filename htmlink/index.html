@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'sha256-Ue/qNzUSxuG7iMyLqfad7S2BVaSk5mEgYMYJbibkjnY=' https://accounts.google.com/gsi/client https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https://accounts.google.com; frame-src 'self' https://accounts.google.com https://docs.google.com https://drive.google.com; worker-src blob:; connect-src 'self' https://accounts.google.com https://www.googleapis.com https://content.googleapis.com https://apis.google.com">
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; script-src 'self' 'sha256-rftXZgfj6IcwhI84l8r8A/TcTp1xxYfNQeEI2zsgxx4=' https://accounts.google.com/gsi/client https://apis.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; img-src 'self' data: https://accounts.google.com; frame-src 'self' https://accounts.google.com https://docs.google.com https://drive.google.com; worker-src blob:; connect-src 'self' https://accounts.google.com https://www.googleapis.com https://content.googleapis.com https://apis.google.com">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin">
 <link rel="icon" href="data:,">
@@ -169,6 +169,39 @@ footer{flex-wrap:wrap}
 
 #reuseLine{margin-top:14px;padding:14px 18px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#e5f7f2;color:#106951;border-radius:14px}
 #reuse{margin-left:auto;height:36px;font-size:14px;color:#106951;border-color:#95d0c3}
+#enroll,#approval{color:#172343;background:white;border:1px solid #dce2f5;padding:clamp(20px,4vw,38px);border-radius:20px}
+#enroll{max-width:680px;margin:8vh auto;box-shadow:0 15px 60px #2838a00a}
+#enroll .row,#approval .row{margin:18px 0;flex-wrap:wrap;gap:12px}
+#enroll .row button{min-width:0;flex:none}
+#requestAccess{font-weight:650}
+#enroll p,#approval p,#enroll small{line-height:1.7;color:#526080;overflow-wrap:anywhere}
+.accessBadge{color:#4753d9;font-weight:bold;font-size:14px}
+#approval{width:min(680px,95vw);max-height:86dvh}
+#approval::backdrop{background:#12234975}
+#approval h2{margin-right:auto}
+#approval h3{margin:20px 0 8px}
+#approval .person{margin:0;padding:12px 0;border-bottom:1px solid #e2e6f1}
+.person span,#newMember{min-width:150px;flex:1;overflow-wrap:anywhere}
+#approvalStatus{color:#3543b7}
+#approval button{font-size:14px;padding:0 14px}
+#approval button.approve,#addMember{background:#4351db;color:#fff}
+#approval button.deny{color:#a32a43}
+
+#members{margin-left:auto}
+#members:not([hidden])~#login{margin-left:0}
+#enroll .row{justify-content:flex-start}
+#enroll .row>:last-child{margin-left:0}
+#requestAccess:not([hidden]){display:inline-flex;align-items:center;min-height:46px;padding:0 16px;background:#eef1ff;border-radius:10px;text-decoration:none}
+#enroll h1{font-size:clamp(24px,4vw,32px)}
+#enroll small{display:block;padding-top:15px;border-top:1px solid var(--line)}
+#instructions{font-size:15px}
+main:has(#enroll:not([hidden])) #status{max-width:680px;margin:18px auto}
+main:has(#enroll:not([hidden])) footer{display:none}
+@media(max-width:530px){
+ #members,#login{font-size:13px;padding:0 8px}
+ #enroll .row button,#requestAccess:not([hidden]){width:100%;justify-content:center}
+ #approval .person span{flex-basis:100%}
+}
 </style>
 </head>
 <body>
@@ -184,11 +217,24 @@ footer{flex-wrap:wrap}
 <header><div class="bar">
   <div class="brand"><svg class="logo"><use href="#code"/></svg>HTMLink</div>
   <span class="edition">Drive 版</span>
+<button class="plain" id="members" hidden>成员审批</button>
 <button class="plain" id="settings" hidden>管理员设置</button>
 <button id="login" hidden>使用 Google 登录</button>
 </div></header>
 <main>
-  <div id="home">
+  <section id="enroll" hidden>
+    <span class="accessBadge">HTMLink · 成员制</span>
+    <h1 id="accessTitle">登录或申请加入</h1>
+    <p class="lead" id="accessHint">使用 Google 账号验证成员资格。新用户需要管理员批准后才能使用 HTMLink。</p>
+    <div class="row">
+      <button id="enter" class="primary">使用 Google 登录</button>
+      <a id="requestAccess" target="_blank" rel="noopener noreferrer" hidden>申请加入 ↗</a>
+      <button id="verifyAccess" hidden>已获批，确认成员文件</button>
+    </div>
+    <p id="instructions" hidden>点击「申请加入」，在 Google Drive 用同一账号申请「查看者」。管理员批准后，点「已获批，确认成员文件」，选中 HTMLink Membership。已申请的用户无需重复发送。</p>
+    <small>加入后仍需报告所有者单独授权。请保留最初收到的完整报告链接。</small>
+  </section>
+  <div id="home" hidden>
     <h1>分享交互式 HTML 报告</h1>
     <p class="lead">在浏览器中自动压缩和加密，只有获授权的收件人能通过链接查看。</p>
     <div class="desk">
@@ -257,9 +303,18 @@ footer{flex-wrap:wrap}
     <a id="manage" target="_blank" rel="noopener noreferrer">在 Drive 管理权限 ↗</a>
   </section>
   <div id="status" role="status"></div>
-  <div class="tip" id="setupTip" hidden>站点尚未启用 Google Drive。可在本地预览和下载 HTML，无需登录或申请密钥。</div>
+  <div class="tip" id="setupTip" hidden>站点尚未启用 Google Drive。请联系管理员。</div>
   <footer>请妥善保存完整链接。密钥会保存在当前浏览器，隐身模式关闭后会丢失。<button id="forgetKeys" class="plain">清除此浏览器的报告密钥</button></footer>
 </main>
+<dialog id="approval" aria-labelledby="approvalTitle">
+ <div class="row"><h2 id="approvalTitle">成员审批</h2><button id="dismissApproval">关闭</button></div>
+ <p>批准后即可使用 HTMLink。报告权限单独管理。请将成员文件保持为「受限」，仅按个人邮箱授予查看权。请勿删除或替换该文件，否则新报告将无法解密。移除成员不会撤回已下载的文件或原有的 Drive 共享。</p>
+ <div class="row"><button id="refreshMembers">刷新列表</button><a id="manageMembers" target="_blank" rel="noopener noreferrer">在 Drive 管理 ↗</a></div>
+ <div id="approvalStatus" role="status"></div>
+ <h3>待审批</h3><div id="requests"></div>
+ <h3>已加入</h3><div id="roster"></div>
+ <div class="row"><input type="email" id="newMember" placeholder="按 Google 邮箱批准" aria-label="成员邮箱"><button id="addMember">批准加入</button></div>
+</dialog>
 <dialog id="config">
   <div class="row"><h2>管理员本机测试</h2><button class="plain" id="dismiss">关闭</button></div>
   <p>正式站点由管理员统一配置，普通用户无需填写。此处只在本机测试。请勿输入客户端密钥或令牌。</p>
@@ -959,7 +1014,7 @@ async function openZip(size,range){
   bytes:name=>files.get(name)?.raw,has:name=>name.startsWith('assets/')&&files.has(name),read,count:paths.length};
 }
 
-// HTMLink v2. Every upload has a fresh, independent 256-bit link secret.
+// HTMLink v2 and v3. Every upload has a fresh, independent 256-bit link secret.
 // Header: magic[8], IV prefix[8], AES-GCM(metadata padded to 4064 bytes), tag[16].
 // Data: 256 KiB plaintext records with individual 16-byte tags, no final padding.
 // All integers are big endian. Index 0 is the header, 1..N are data records.
@@ -977,7 +1032,7 @@ function decodeSecret(value){
  check(bytes.length===32&&encodeSecret(bytes)===value,badSeal);
  return bytes;
 }
-function sealedMagic(b){return MAGIC.every((v,i)=>b[i]===v||(i===7&&b[i]===49))}
+function sealedMagic(b){return MAGIC.every((v,i)=>b[i]===v||(i===7&&(b[i]===49||b[i]===51)))}
 function requireCrypto(){
  check(globalThis.crypto?.subtle,'当前浏览器无法安全加解密。请在 HTTPS 上使用新版浏览器，不会上传明文。');
 }
@@ -990,13 +1045,23 @@ function cipherParams(prefix,total,index){
  iv.set(prefix.subarray(8));new DataView(iv.buffer).setUint32(8,index);
  return {name:'AES-GCM',iv,additionalData:aad,tagLength:128};
 }
-async function sealReport(zip,name){
+// Version 3 requires both the unique link secret and a Drive-protected
+// membership factor. Neither one by itself is a report encryption key.
+async function reportKey(secret,usage,membership){
+ if(!membership)return crypto.subtle.importKey('raw',secret,'AES-GCM',false,[usage]);
+ check(membership.length===32,'无法验证成员凭证。');
+ const key=await crypto.subtle.importKey('raw',secret,'HKDF',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:membership,
+  info:new TextEncoder().encode('HTMLink/report/v3')},key,{name:'AES-GCM',length:256},false,[usage]);
+}
+async function sealReport(zip,name,membership=null){
  requireCrypto();
  check(Number.isSafeInteger(zip.size)&&zip.size>=100&&zip.size<=MAX);
  const secret=crypto.getRandomValues(new Uint8Array(32));
- const key=await crypto.subtle.importKey('raw',secret,'AES-GCM',false,['encrypt']);
+ const key=await reportKey(secret,'encrypt',membership);
  const prefix=crypto.getRandomValues(new Uint8Array(16));
  prefix.set(MAGIC);
+ if(membership)prefix[7]=51;
  const total=sealedSize(zip.size),meta=new Uint8Array(HEADER-16-TAG);
  const title=new TextEncoder().encode(name);
  check(title.length>0&&title.length<=meta.length-6,'文件名过长，请缩短后重试。');
@@ -1034,13 +1099,14 @@ async function sealReport(zip,name){
  }
  return {size:total,slice,secret,cloudName:'HTMLink-'+encodeSecret(prefix.subarray(8))+'.htmlink'};
 }
-async function unsealReport(total,range,secret){
+async function unsealReport(total,range,secret,membership=null){
  requireCrypto();
  check(Number.isSafeInteger(total)&&total>=sealedSize(100)&&total<=SEALED_MAX,badSeal);
  check(secret?.length===32,lostKey);
- const key=await crypto.subtle.importKey('raw',secret,'AES-GCM',false,['decrypt']);
  const h=await range(0,HEADER);
  check(h.length===HEADER&&sealedMagic(h),badSeal);
+ if(h[7]===51)check(membership?.length===32,'需要管理员批准的成员资格才能解密此报告。');
+ const key=await reportKey(secret,'decrypt',h[7]===51?membership:null);
  const prefix=h.slice(0,16);
  // The format byte is authenticated by the header tag before any payload read.
  const blockSize=h[7]===49?16384:BLOCK,recordSize=blockSize+TAG,batch=8*MiB/blockSize;
@@ -1340,6 +1406,7 @@ async function showReport(source,name,remote=false,controller=null){
   button.disabled=true;
   button.textContent='正在生成…';
   try{
+   await login();
    if(background)await background;
    if(closed)return;
    const blob=await htmlFile(source,read,()=>check(!closed));
@@ -1456,12 +1523,13 @@ function library(url){
 }
 function validLogin(){return !!token&&Date.now()<expires}
 function signout(){
+ lockAccess();
  lastCipher=null;lastUpload=null;generation++;token='';expires=0;account='';
  if($('viewer').open)$('viewer').close();
  clearSessionKeys();clearReceipt();
  updateLogin();
 }
-async function login(){
+async function googleLogin(){
  if(validLogin())return;
  check(config.clientId,'请先完成 Google 连接设置。');
  check(window.google?.accounts?.oauth2,'Google 登录组件还未就绪，请稍后再试。');
@@ -1476,8 +1544,9 @@ async function login(){
  check(current===generation);
  token=access.access_token;expires=Date.now()+(Number(access.expires_in)-45)*1000;
  try{
-  const about=await jsonAPI('about?fields=user(emailAddress)');
-  account=about.user.emailAddress||'Google Drive';chooseAccount=false;
+  const about=await jsonAPI('about?fields=user(emailAddress,permissionId)');
+  check(current===generation&&about.user?.permissionId&&about.user?.emailAddress,'无法确认 Google 账号身份。');
+  account=about.user.emailAddress;principal=about.user.permissionId;chooseAccount=false;
   updateLogin();
  }catch(e){signout();throw e}
 }
@@ -1494,6 +1563,11 @@ async function driveRequest(url,options={},statuses=[200]){
  check(target.origin==='https://www.googleapis.com'&&!target.username&&!target.password&&
   (target.pathname.startsWith('/drive/v3/')||target.pathname.startsWith('/upload/drive/v3/')),'上传服务地址异常。');
  if(!validLogin()){signout();throw new DriveError(401)}
+ const path=target.pathname;
+ if(path!=='/drive/v3/about'&&!(path==='/drive/v3/files/'+gateId&&(!options.method||options.method==='GET'))){
+  check(member(),'请先通过成员审批。');
+  if(path.startsWith('/drive/v3/files/'+gateId+'/'))check(admin(),'此操作仅限审批管理员。');
+ }
  const res=await fetch(target,{...options,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
    headers:{...options.headers,Authorization:'Bearer '+token}});
  if(res.status===401)signout();
@@ -1505,7 +1579,7 @@ async function jsonAPI(path,body){
 }
 const fields='id,name,size,mimeType,version,headRevisionId,ownedByMe,appProperties,trashed,capabilities(canDownload,canShare)';
 async function metadata(id){
- check(idPattern.test(id));
+ check(idPattern.test(id)&&id!==gateId,'请选择报告文件。');
  const file=await jsonAPI('files/'+id+'?supportsAllDrives=true&fields='+fields);
  check(file.id===id&&!file.trashed&&Number(file.size)>0&&file.capabilities?.canDownload===true,
  '需要具有下载权限的 HTMLink 报告。');
@@ -1516,7 +1590,7 @@ async function uploadEncrypted(payload,progress){
  const res=await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size,version,headRevisionId,ownedByMe,capabilities(canShare)',{
   method:'POST',headers:{'Content-Type':'application/json; charset=UTF-8','X-Upload-Content-Type':'application/octet-stream',
    'X-Upload-Content-Length':String(payload.size)},
-  body:JSON.stringify({name:payload.cloudName,mimeType:'application/octet-stream',appProperties:{htmlink:'sealed-v2'}})});
+  body:JSON.stringify({name:payload.cloudName,mimeType:'application/octet-stream',appProperties:{htmlink:'sealed-v3'}})});
  const session=res.headers.get('location');
  check(session&&new URL(session).origin==='https://www.googleapis.com'&&new URL(session).pathname==='/upload/drive/v3/files','没有可用的 Drive 上传会话。');
  // Grow the request only after Drive acknowledges the first part. After
@@ -1674,7 +1748,7 @@ async function remoteSource(file,controller,provided,expectSealed,quick){
   }
  }
  // A sealed link never accepts a substituted unencrypted file.
- const sealed=expectSealed||!!provided||['sealed-v1','sealed-v2'].includes(file.appProperties?.htmlink)||file.name.endsWith('.htmlink')||
+ const sealed=expectSealed||!!provided||['sealed-v1','sealed-v2','sealed-v3'].includes(file.appProperties?.htmlink)||file.name.endsWith('.htmlink')||
   sealedMagic(await range(0,8));
  if(!sealed){
   const source=await fullSource(total,range,controller,quick);
@@ -1685,7 +1759,7 @@ async function remoteSource(file,controller,provided,expectSealed,quick){
  requireCrypto();
  const secret=provided||await recallKey(account,file.id);
  check(secret,lostKey);
- const report=await unsealReport(total,range,secret);
+ const report=await unsealReport(total,range,secret,memberKey);
  const source=await fullSource(report.length,report.read,controller,quick,()=>{
   if(!pieces||identity.user!==account)return;
   const parts=[];let cursor=0;
@@ -1704,9 +1778,9 @@ async function remoteSource(file,controller,provided,expectSealed,quick){
  source.onReveal=()=>{shown=true;progress()};
  return {source,name:report.name,secret};
 }
-async function pickFile(wanted){
+async function pickFile(wanted,forAccess=false){
  check(config.pickerKey,'站点尚未启用文件选择功能，请联系管理员。');
- await login();
+ if(forAccess){check(wanted===gateId);await googleLogin()}else await login();
  await library('https://apis.google.com/js/api.js');
  await new Promise((resolve,reject)=>gapi.load('picker',{callback:resolve,onerror:()=>reject(Error('无法加载 Google 选择器。'))}));
  return new Promise(resolve=>{
@@ -1720,6 +1794,187 @@ async function pickFile(wanted){
    }).build().setVisible(true);
  });
 }
+
+// This public binding contains only the file ID and two SHA-256 digests.
+// The actual membership factor stays in Drive and session memory.
+const membership='1ea8Tp15hQqB8dKadN2h4J4pg4S9p7p49.T7hNjRHuPjTpmNhEcWfK9cqSgfyygf8Y0L3MLVyRSF8.zdYpsfxiIvn2lp_6eiwHRUFPyLan1LuB-EoTAoOT9tM';
+const [gateId,gateOwner,gateDigest]=membership.split('.');
+const gatePath='files/'+gateId;
+let gateVersion,principal='',memberKey=null,owned=false,verifying=null;
+const member=()=>validLogin()&&memberKey?.length===32;
+const admin=()=>member()&&owned;
+async function gateHash(text){
+ return encodeSecret(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))));
+}
+function lockAccess(){
+ const admitted=!!memberKey;
+ memberKey?.fill(0);memberKey=null;principal='';owned=false;verifying=null;
+ cancelWait();closeSession?.();
+ if($('approval').open)$('approval').close();
+ for(const id of ['requests','roster','approvalStatus'])$(id).replaceChildren();
+ $('newMember').value='';
+ if(admitted){
+  route.secret=null;
+  $('remoteName').textContent='Google Drive 报告包';
+  $('remoteHint').textContent='请用有权访问该报告的账号登录。';
+ }
+ reset();
+}
+function accessUI(){
+ const allowed=member(),signed=validLogin(),enabled=!!gateId&&!!config.clientId;
+ $('home').hidden=!allowed||!!targetId;
+ $('shared').hidden=!allowed||!targetId;
+ $('members').hidden=!admin();
+ $('members').disabled=busy;
+ $('enroll').hidden=!!allowed;
+ $('enter').disabled=!enabled||busy;
+ $('enter').textContent=signed?'重新检查资格':'使用 Google 登录';
+ $('accessTitle').textContent=allowed?'已加入':signed?'确认成员资格':'登录或申请加入';
+ $('accessHint').textContent=!enabled?'成员审批尚未配置。请联系网站管理员。':signed?
+  '当前账号 '+account+'。首次使用请申请加入，已获批准可直接确认成员文件。':
+  '使用 Google 账号验证成员资格。新用户需要管理员批准后才能使用 HTMLink。';
+ $('instructions').hidden=$('requestAccess').hidden=!enabled||!signed||!!allowed;
+ $('verifyAccess').hidden=!enabled||!signed||!!allowed||!config.pickerKey;
+ $('verifyAccess').disabled=busy;
+ if(enabled)$('requestAccess').href=$('manageMembers').href=driveLink(gateId);
+}
+async function verifyMembership(){
+ const epoch=generation;
+ try{
+  check(gateId&&principal,'未配置成员审批。');
+  const fields='id,version,trashed,owners(permissionId),ownedByMe,permissionIds,writersCanShare,capabilities(canDownload,canEdit),size';
+  const f=await (await driveRequest(api+gatePath+'?fields='+fields,{signal:AbortSignal.timeout(25000)})).json();
+  const owner=f.owners?.[0]?.permissionId;
+  check(f.id===gateId&&!f.trashed&&f.owners?.length===1&&owner&&
+   await gateHash(gateId+':'+owner)===gateOwner&&!f.writersCanShare&&
+   f.capabilities?.canDownload===true&&Number(f.size)===43,'成员文件异常，请联系管理员核对文件和共享设置。');
+  const isOwner=principal===owner&&f.ownedByMe===true;
+  check(isOwner||(!f.capabilities.canEdit&&f.permissionIds?.includes(principal)),'需要管理员逐个批准为查看者。');
+  if(!memberKey||f.version!==gateVersion){
+   const res=await driveRequest(api+gatePath+'?alt=media',{signal:AbortSignal.timeout(25000)});
+   const value=new TextDecoder().decode(await bounded(res.body,43));
+   check(await gateHash(value)===gateDigest,'成员文件已更改，请联系管理员。');
+   check(epoch===generation&&validLogin());
+   memberKey?.fill(0);memberKey=decodeSecret(value);gateVersion=f.version;
+  }
+  check(epoch===generation&&validLogin());
+  owned=isOwner;updateLogin();
+ }catch(e){
+  if(epoch===generation&&memberKey)signout();
+  if([403,404].includes(e.status))throw Error('尚未确认成员资格。请申请加入，或在获批后选择成员文件。');
+  if(e.name==='TimeoutError')throw Error('核对成员资格超时，请检查网络后重试。');
+  throw e;
+ }
+}
+async function login(){
+ if(!validLogin()&&token)signout();
+ await googleLogin();
+ if(!verifying){
+  const job=verifyMembership();verifying=job;
+  try{await job}finally{if(verifying===job)verifying=null}
+ }else await verifying;
+ check(member(),'请重新登录。');
+}
+$('enter').onclick=()=>connected(async()=>{await login();say('已连接 '+account)});
+$('verifyAccess').onclick=()=>connected(async()=>{
+ const id=await pickFile(gateId,true);
+ if(!id)return;
+ check(id===gateId,'请选择 HTMLink Membership 成员文件。');
+ await login();say('已确认成员资格。');
+});
+// Recheck active sessions including open previews. Do not open OAuth popups on timers.
+async function refreshAccess(){
+ if(token&&!validLogin()){signout();say('登录已过期，请重新登录。',true);return}
+ if(!member()||verifying||busy&&!waiting&&!closeSession)return;
+ try{await login()}catch(e){say(e.message,true)}
+}
+setInterval(refreshAccess,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshAccess()});
+window.addEventListener('pageshow',e=>{if(e.persisted)refreshAccess()});
+
+async function listAccess(kind,params){
+ let token='',items=[];
+ do{
+  check(admin());
+  const page=await jsonAPI(gatePath+'/'+kind+'?pageSize=100'+params+(token?'&pageToken='+encodeURIComponent(token):''));
+  items.push(...(page[kind==='accessproposals'?'accessProposals':kind]||[]));
+  token=page.nextPageToken;
+ }while(token);
+ return items;
+}
+function person(list,label,actions){
+ const row=document.createElement('div'),name=document.createElement('span');
+ row.className='row person';name.textContent=label;row.append(name);
+ for(const [text,style,fn] of actions){
+  const button=document.createElement('button');
+  button.textContent=text;button.className=style;button.onclick=()=>manageAccess(fn);row.append(button);
+ }
+ $(list).append(row);
+}
+function requestRow(p){
+ const from=p.requesterEmailAddress,to=p.recipientEmailAddress||from;
+ const actions=[];
+ function decide(accept){
+  return async()=>{
+   if(!confirm((accept?'批准 '+to+' 以查看者身份加入 HTMLink':'拒绝 '+from+' 的加入申请')+'？'))return;
+   check(!!p.proposalId);
+   const data={action:accept?'ACCEPT':'DENY',sendNotification:false};
+   if(accept)data.role=['reader'];
+   await jsonAPI(gatePath+'/accessproposals/'+encodeURIComponent(p.proposalId)+':resolve',data);
+   return accept?'已批准加入。':'已拒绝申请。';
+  };
+ }
+ if(from&&to===from)actions.push(['批准','approve',decide(true)]);
+ actions.push(['拒绝','deny',decide(false)]);
+ person('requests',from===to?from:from+' 代 '+to+' 申请，请在 Drive 核对',actions);
+}
+function memberRow(p){
+ if(p.role==='owner'||p.deleted)return;
+ const label=p.emailAddress||p.type;
+ const normal=p.type==='user'&&p.role==='reader';
+ person('roster',normal?label:'请在 Drive 检查共享设置 · '+label+' · '+p.role,normal?[['移除','deny',async()=>{
+  if(!confirm('移除 '+label+' 的 HTMLink 成员资格？已下载的内容和原有报告权限不受影响。'))return;
+  check(p.id&&p.id!==principal);
+  await driveRequest(api+gatePath+'/permissions/'+encodeURIComponent(p.id),{method:'DELETE'},[204]);
+  return '已移除成员。';
+ }]]:[]);
+}
+let managing=false;
+async function manageAccess(action){
+ if(!admin()||managing)return;
+ managing=true;
+ const status=$('approvalStatus'),epoch=generation;
+ status.textContent='正在核对成员权限…';
+ const active=()=>epoch===generation&&admin()&&$('approval').open;
+ let done='';
+ try{
+  await login();
+  if(!active())return;
+  done=await action?.()||'';
+  if(!active())return;
+  $('requests').replaceChildren();$('roster').replaceChildren();
+  const [requests,roster]=await Promise.allSettled([
+   listAccess('accessproposals',''),listAccess('permissions','&fields=nextPageToken,permissions(id,type,role,emailAddress,deleted)')]);
+  if(!active())return;
+  if(requests.status==='fulfilled')requests.value.forEach(requestRow);
+  if(roster.status==='fulfilled')roster.value.forEach(memberRow);
+  if(!$('requests').childElementCount)$('requests').textContent=requests.status==='fulfilled'?'暂无待审批申请':'无法获取申请，请在 Drive 核对。';
+  if(!$('roster').childElementCount)$('roster').textContent=roster.status==='fulfilled'?'暂无其他成员':'无法获取成员，请在 Drive 核对。';
+  status.textContent=done;
+ }catch(e){if(active())status.textContent=done+e.message;else say(e.message,true)}
+ finally{managing=false}
+}
+$('members').onclick=()=>{if(admin()){$('approval').showModal();manageAccess()}};
+$('dismissApproval').onclick=()=>$('approval').close();
+$('refreshMembers').onclick=()=>manageAccess();
+$('addMember').onclick=()=>manageAccess(async()=>{
+ const email=$('newMember').value.trim();
+ check(email&&$('newMember').checkValidity()&&email.toLowerCase()!==account.toLowerCase(),'请输入其他人的 Google 邮箱。');
+ if(!confirm('批准 '+email+' 加入 HTMLink？仅授予成员文件的查看权，不会授予任何报告权限。'))return;
+ await grantReader(gateId,email);
+ $('newMember').value='';
+ return '已批准加入。请告知对方登录并确认成员文件。';
+});
 
 const size=n=>n>=MiB?(n/MiB).toFixed(2)+' MiB':n>=1024?(n/1024).toFixed(1)+' KiB':n+' B';
 const configKey='HTMLink-Drive-config-v1';
@@ -1745,7 +2000,7 @@ function clearReceipt(){
 // A published configuration always takes precedence over previous browser tests.
 const siteConfig=window.HTMLINK_CONFIG||{};
 let config=siteConfig;
-if(!siteConfig.clientId){
+if(!gateId&&!siteConfig.clientId){
  try{config=JSON.parse(localStorage.getItem(configKey))||siteConfig}catch{}
 }
 let selection,resolveReady,prepared,result,worker,busy=false,currentId='',fileName='',workerURL,watchdog;
@@ -1774,8 +2029,8 @@ function reset(){
 }
 function updateLogin(){
  const configured=!!config.clientId;
- $('settings').hidden=!!siteConfig.clientId;
- $('login').hidden=!configured;
+ $('settings').hidden=!!siteConfig.clientId||!!gateId;
+ $('login').hidden=!configured||!validLogin();
  $('login').textContent=validLogin()?'退出登录':'使用 Google 登录';
  $('login').title=account;
  $('setupTip').hidden=configured;
@@ -1788,7 +2043,9 @@ function updateLogin(){
  for(const id of ['choose','settings','login','reuse','pickShared','pickMine','grant','forgetKeys'])if($(id))$(id).disabled=busy;
  $('upload').disabled=busy||!selection||!configured;
  if(!lastUpload||lastUpload.user!==account)$('reuseLine').hidden=true;
- $('preview').disabled=!selection||(busy&&!result);
+  accessUI();
+ $('preview').disabled=!member()||!selection||(busy&&!result);
+ if(!member())for(const id of ['choose','upload','pickMine','pickShared','quickView','view','grant','reuse'])$(id).disabled=true;
 }
 async function guarded(fn){
  if(busy)return;
@@ -1806,10 +2063,10 @@ function initGoogle(){
  updateLogin();
  if(config.clientId)library('https://accounts.google.com/gsi/client').catch(e=>say(e.message,true));
 }
-$('settings').onclick=()=>{if(!siteConfig.clientId)settings()};
+$('settings').onclick=()=>{if(!gateId&&!siteConfig.clientId)settings()};
 $('dismiss').onclick=()=>$('config').close();
 $('apply').onclick=()=>{
- if(siteConfig.clientId)return;
+ if(gateId||siteConfig.clientId)return;
  const clientId=$('client').value.trim(),pickerKey=$('key').value.trim();
  if(!/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(clientId)||pickerKey&&!/^AIza[\w-]{30,55}$/.test(pickerKey)){
   $('configError').textContent='请输入 Web 客户端 ID 和有效的浏览器 API Key。';return;
@@ -1826,7 +2083,7 @@ function connected(fn){
 }
 $('login').onclick=()=>connected(async()=>{
  if(validLogin()){
-  chooseAccount=true;signout();route.secret=null;
+  chooseAccount=true;signout();
   if(targetId)$('remoteName').textContent='Google Drive 报告包';
   say('已退出本页账号。可在页底清除此浏览器保存的报告密钥。');return;
  }
@@ -1855,7 +2112,7 @@ function ready(data,file){
  }
 }
 function select(file){
- if(!file||busy||targetId||document.querySelector('dialog[open]'))return;
+ if(!member()||!file||busy||targetId||document.querySelector('dialog[open]'))return;
  reset();
  if(!file.size||!(/\.(html?|zip)$/i.test(file.name)))return say('请选择非空 HTML 或 HTM 文件。',true);
  const limit=/\.zip$/i.test(file.name)?MAX:HTML_MAX;
@@ -1894,15 +2151,17 @@ function select(file){
  watchdog=setTimeout(()=>{if(worker===w)fail('处理超时，请拆分文件后再试。')},300000);
  w.postMessage(file);
 }
-$('choose').onclick=()=>worker?reset():$('file').click();
+$('choose').onclick=()=>{if(member())worker?reset():$('file').click()};
 $('file').onchange=()=>select($('file').files[0]);
 window.ondragover=e=>{e.preventDefault();$('drop').classList.add('hover')};
 window.ondragleave=e=>{if(!e.relatedTarget)$('drop').classList.remove('hover')};
 window.ondrop=e=>{e.preventDefault();$('drop').classList.remove('hover');select(e.dataTransfer.files[0])};
 $('preview').onclick=async()=>{
+ if(!member()||!selection)return;
  const pending=prepared,controller=beginPreview(selection.name);
  if(!result){$('previewHint').textContent='准备好后将自动打开';$('preview').disabled=true}
  try{
+  await login();
   const data=await pending;
   if(!data||waiting!==controller||pending!==prepared)return endWait(controller);
   await showReport(data.source,fileName,false,controller);
@@ -1912,7 +2171,7 @@ $('preview').onclick=async()=>{
 };
 const driveLink=id=>'https://drive.google.com/file/d/'+id+'/view';
 function receipt(file,secret,name,cached){
- check(idPattern.test(file.id));clearReceipt();currentId=file.id;linkSecret=secret;
+ check(member()&&idPattern.test(file.id)&&file.id!==gateId);clearReceipt();currentId=file.id;linkSecret=secret;
  $('receipt').hidden=false;
  $('manage').href=driveLink(file.id);
  $('saved').textContent=name+' · '+size(Number(file.size))+(secret&&file.name?' · 云端文件 '+file.name:'');
@@ -1956,7 +2215,8 @@ $('upload').onclick=()=>connected(async()=>{
  const data=await prepared;
  if(!data)return;
  say('正在加密并上传…');
- const payload=await sealReport(data.zip,name);
+ check(member(),'请重新登录。');
+ const payload=await sealReport(data.zip,name,memberKey);
  const digest=fingerprint(data.zip).catch(()=>null);
  const out=await uploadEncrypted(payload,n=>say('已加密上传 '+size(n)+' / '+size(payload.size)));
  // Preserve the link even if the optional metadata refresh fails after upload.
@@ -1976,6 +2236,8 @@ $('upload').onclick=()=>connected(async()=>{
  }
 });
 $('copy').onclick=async()=>{
+ if(!currentId||!member())return;
+ try{await login()}catch(e){say(e.message,true);return}
  if(!currentId)return;
  const link=location.origin+location.pathname+'#/view/'+currentId+(linkSecret?'/k1-'+encodeSecret(linkSecret):'');
  try{await navigator.clipboard.writeText(link);$('copy').textContent='已复制'}
@@ -1994,7 +2256,8 @@ $('forgetKeys').onclick=()=>guarded(async()=>{
 });
 $('grant').onclick=()=>guarded(async()=>{
  const email=$('recipient').value.trim();
- check(validLogin(),'请重新登录后从 Drive 选择文件。');
+ await login();
+ check(currentId&&currentId!==gateId,'请选择报告文件。');
  check(email&&$('recipient').checkValidity(),'请输入有效邮箱。');
  if(!confirm('为 '+email+' 开通此报告的只读和下载权限？不会发送邮件。'))return;
  await grantReader(currentId,email);
@@ -2051,7 +2314,7 @@ if(targetId){
   $('remoteName').textContent='端到端加密报告';
   $('remoteHint').textContent='密钥已从地址栏隐藏。请保留原始分享链接，换设备时需要它。';
  }
- $('home').hidden=true;$('shared').hidden=false;$('driveFile').href=driveLink(targetId);
+ $('driveFile').href=driveLink(targetId);
 }
 initGoogle();
 
