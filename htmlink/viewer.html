@@ -1,9 +1,9 @@
-<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src blob:; media-src blob:; style-src 'unsafe-inline'; connect-src 'none'; script-src 'sha256-clqpymjI9AtLdxzgT/tq9BguzwOpDRNvvF7SY3TfaR0=' 'sha256-U6wBCcS5d9GCJC7kKCkpeSDsA+2xNpFqtdAHPCjk3uY=' 'sha256-Ud92nHYBJzzpyDMYxdhATurfjJ5h2MQsJy8NCpsF5CQ=' 'sha256-WxBhYg9r/ni5R8rmOhFFejxYxMpEeSRtYD8dzNiyNu0='"><meta name="referrer" content="no-referrer"><title>HTMLink</title><body><script>'use strict';
+<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; img-src blob:; media-src blob:; font-src data:; style-src 'unsafe-inline'; connect-src 'none'; worker-src blob:; frame-src 'none'; script-src 'wasm-unsafe-eval' 'sha256-Iz28C9HpjJoi2kBWqbaN7fw9ZGFNh77PhkQxwXN3Lp8=' 'sha256-U6wBCcS5d9GCJC7kKCkpeSDsA+2xNpFqtdAHPCjk3uY=' 'sha256-Ud92nHYBJzzpyDMYxdhATurfjJ5h2MQsJy8NCpsF5CQ=' 'sha256-WxBhYg9r/ni5R8rmOhFFejxYxMpEeSRtYD8dzNiyNu0='"><meta name="referrer" content="no-referrer"><title>HTMLink</title><body><script>'use strict';
 // No OAuth state, file ids or general network interface enters this frame.
 (() => {
 if (top===self || self.origin!=='null')return;
 const trustedParent=new URL(location.href).origin;
-const allowed='div span p section article dl dt dd aside header footer nav main figure figcaption label b i u em strong pre code small sup sub br hr ul ol li h1 h2 h3 h4 h5 h6 table thead tbody tfoot tr td th caption img picture video audio source canvas select option input button style details summary'.split(' ');
+const allowed='div span p section article dl dt dd aside header footer nav main figure figcaption label b i u em strong pre code small sup sub br hr ul ol li h1 h2 h3 h4 h5 h6 table thead tbody tfoot tr td th caption img picture video audio source canvas select option input button style details summary address blockquote abbr bdi bdo cite col colgroup del ins kbd mark meter optgroup output progress q ruby rt rp s samp time var wbr'.split(' ');
 const attrs=new Set('class id alt title aria-label lang dir type value min max step width height checked selected disabled controls muted loop playsinline preload colspan rowspan style data-kind data-static data-mode data-move data-t hidden'.split(' '));
 const asset=/^assets\/hl-\d{5}\.[a-z0-9]+$/;
 const urls=new Map(), jobs=new Map(),assignments=new WeakMap();
@@ -12,6 +12,152 @@ const urls=new Map(), jobs=new Map(),assignments=new WeakMap();
 const firstImages=new Set();
 let preparing=true;
 let port,quick=false;
+let loaded=false;
+// Trusted half of the preview bridge. Guest output is data, never browser JS
+// or HTML. The initial renderer and all future writes share the same allowlist.
+const svgNS='http://www.w3.org/2000/svg';
+const shapes=new Set('svg g path rect circle ellipse line polygon polyline text tspan defs linearGradient radialGradient stop clipPath mask marker pattern title desc'.split(' '));
+const paintAttrs=new Set(('viewBox preserveAspectRatio xmlns d points x y dx dy x1 y1 x2 y2 r rx ry cx cy fx fy offset transform '+
+ 'fill fill-rule fill-opacity stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset stroke-opacity '+
+ 'opacity color vector-effect clip-path clip-rule mask gradientUnits gradientTransform stop-color stop-opacity marker-end marker-start '+
+ 'marker-mid markerWidth markerHeight refX refY orient patternUnits patternTransform text-anchor dominant-baseline font-weight font-size font-family').split(' '));
+const handled=['click','input','change','pointerdown','pointerup','mouseover','mouseout'];
+const handlers=new WeakMap();
+const notices=new Set();
+function warn(reason){
+ if(!notices.has(reason)){notices.add(reason);port.postMessage({warning:reason})}
+}
+function createSafe(tag,svg){
+ if(svg)return shapes.has(tag)?document.createElementNS(svgNS,tag):null;
+ if(!allowed.includes(tag))return null;
+ const el=document.createElement(tag);
+ if(tag==='input')el.type='button';
+ return el;
+}
+function setSafe(el,key,value){
+ const svg=el.namespaceURI===svgNS;
+ if(!attrs.has(key)&&!(svg&&paintAttrs.has(key))&&!/^(?:data|aria)-[a-z0-9_-]{1,64}$/.test(key))return;
+ if(value===null){
+  if(key==='type'&&el.localName==='input')el.type='button';
+  else el.removeAttribute(key);
+  return;
+ }
+ if(key==='style'){inlineStyle(value,css=>el.setAttribute('style',css));return}
+ if(key==='type'&&el.localName==='input'&&!['checkbox','radio','range','number','button'].includes(value))return;
+ if(key==='type'&&el.localName==='button')return;
+ if(svg&&/url\s*\(/i.test(value)&&!/^url\(#[\w.-]+\)$/.test(value))return;
+ if(['width','height'].includes(key)&&!(Number(value)>0&&Number(value)<=4096)&&!(svg&&/^\d{1,3}%$/.test(value)))return;
+ el.setAttribute(key,value);
+}
+const methods=new Set('save restore beginPath closePath fill stroke clip rect roundRect fillRect strokeRect clearRect moveTo lineTo arc arcTo ellipse bezierCurveTo quadraticCurveTo translate rotate scale transform setTransform resetTransform fillText strokeText setLineDash'.split(' '));
+const props=new Set('fillStyle strokeStyle font textAlign textBaseline lineWidth lineCap lineJoin globalAlpha globalCompositeOperation lineDashOffset miterLimit direction'.split(' '));
+const surfaceSizes=new WeakMap();
+let pixels=0;
+function draw(el,key,args){
+ if(!(el instanceof HTMLCanvasElement)||!Array.isArray(args)||args.length>10)throw Error();
+ const area=el.width*el.height;
+ pixels+=area-(surfaceSizes.get(el)||0);
+ if(pixels>32*1024*1024)throw Error();
+ surfaceSizes.set(el,area);
+ const ctx=el.getContext('2d');
+ const number=x=>Number.isFinite(x)&&Math.abs(x)<=1e6;
+ if(key==='setLineDash'&&args.length===1&&Array.isArray(args[0])&&args[0].length<=128&&args[0].every(number)){
+  ctx.setLineDash(args[0]);return;
+ }
+ if(!args.every(v=>number(v)||typeof v==='boolean'||(typeof v==='string'&&v.length<=4096)))throw Error();
+ if(methods.has(key))ctx[key](...args);
+ else if(props.has(key)&&args.length===1)ctx[key]=args[0];
+ else throw Error();
+}
+let receiveRuntime;
+async function runGuest(scripts,json){
+ const nodes=new Map(),keys=new WeakMap();
+ let next=1;
+ function snapshot(el){
+  if(next>12000)throw Error();
+  const id=next++;
+  nodes.set(id,el);keys.set(el,id);
+  if(el.nodeType===3)return [id,'#',el.data];
+  const tag=(el.namespaceURI===svgNS?':':'')+el.localName;
+  const attrs=Array.from(el.attributes,a=>[a.name,a.value]).filter(([k])=>!['src','srcset','poster'].includes(k));
+  const children=Array.from(el.childNodes).filter(n=>n.localName!=='style'&&n.localName!=='script').map(snapshot);
+  return [id,tag,attrs,children,handlers.get(el)||[]];
+ }
+ const init={tree:snapshot(document.body),width:innerWidth,height:innerHeight,json};
+ if(JSON.stringify(init).length>6*1024*1024||scripts.length>96||scripts.reduce((n,s)=>n+s.length,0)>6*1024*1024)throw Error();
+ const blob=await new Promise((resolve,reject)=>{
+  const timeout=setTimeout(reject,12000);
+  receiveRuntime=value=>{clearTimeout(timeout);receiveRuntime=null;value instanceof Blob?resolve(value):reject()};
+  port.postMessage({runtime:true});
+ });
+ const url=URL.createObjectURL(blob);
+ let worker;
+ try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
+ let done,busy=false,dead=false,alarm,tick,queued;
+ const started=new Promise(resolve=>{done=resolve});
+ const events=new AbortController();
+ function stop(){
+  dead=true;clearTimeout(alarm);clearTimeout(tick);
+  events.abort();worker.terminate();warn('interaction');done();
+ }
+ function send(msg){
+  if(dead)return;
+  if(busy){queued=msg;return}
+  busy=true;clearTimeout(tick);
+  alarm=setTimeout(stop,msg.init?4000:800);
+  worker.postMessage(msg);
+ }
+ worker.onerror=e=>{e.preventDefault();stop()};
+ function patch([op,id,a,b]){
+  if(!Number.isInteger(id)||id<=0||id>24000)throw Error();
+  if(op==='new'){
+   if(nodes.has(id)||typeof a!=='string'||a==='style'||a==='body')throw Error();
+   const el=a==='#'?document.createTextNode(''):createSafe(a.replace(/^:/,''),a.startsWith(':'));
+   if(!el)throw Error();
+   nodes.set(id,el);keys.set(el,id);return;
+  }
+  const el=nodes.get(id);
+  // Chart libraries measure labels on temporary canvases off the DOM.
+  if(!el&&op==='draw')return;
+  if(!el)throw Error();
+  if(op==='text'&&el.nodeType===3&&typeof a==='string'){el.data=a;return}
+  if(el.nodeType!==1)throw Error();
+  if(op==='draw')draw(el,a,b);
+  else if(op==='kids'&&Array.isArray(a)&&a.length<=12000){
+   const kids=a.map(n=>nodes.get(n));
+   if(kids.some(n=>!n||n===document.body))throw Error();
+   if(el===document.body)kids.unshift(...document.querySelectorAll('body > style'));
+   el.replaceChildren(...kids);
+  }else if(op==='attr'&&typeof a==='string'&&(typeof b==='string'||b===null)){
+   if(a==='src'&&b&&['img','audio','video','source'].includes(el.localName)){
+    if(asset.test(b))deferMedia(el,()=>el.src=b);
+    else warn('external');
+   }else setSafe(el,a,b);
+  }else throw Error();
+ }
+ worker.onmessage=({data})=>{
+  clearTimeout(alarm);
+  try{
+   if(dead||typeof data!=='string'||data.length>1024*1024)throw Error();
+   const {ops,delay}=JSON.parse(data);
+   if(!Array.isArray(ops)||ops.length>24000||!Number.isFinite(delay))throw Error();
+   for(const op of ops)patch(op);
+   busy=false;done();
+   if(queued){const msg=queued;queued=null;send(msg)}
+   else if(delay>0)tick=setTimeout(()=>send({tick:true}),Math.max(32,delay));
+  }catch{stop()}
+ };
+ for(const type of handled)document.addEventListener(type,e=>{
+  const el=e.target,id=keys.get(el);if(!id)return;
+  const event={id,type,x:e.offsetX,y:e.offsetY};
+  if(['input','change'].includes(type)&&['input','select'].includes(el.localName)){
+   event.value=el.value;event.checked=el.checked;
+  }
+  send({event});
+ },{capture:true,signal:events.signal});
+ send({init,scripts});await started;
+}
+
 const delayed=new Map();
 function deliver(el){
  const fn=delayed.get(el);
@@ -20,6 +166,13 @@ function deliver(el){
 function inView(el){
  const rect=el.getBoundingClientRect();
  return el.getClientRects().length&&rect.bottom>=0&&rect.top<innerHeight&&rect.right>=0&&rect.left<innerWidth;
+}
+function deferMedia(el,assign){
+ const node=el.localName==='source'?el.parentElement:el;
+ if(!quick||loaded||!node){assign();return}
+ const prior=delayed.get(node);
+ delayed.set(node,()=>{prior?.();assign()});
+ if(!preparing)onscreen.observe(node);
 }
 const onscreen=new IntersectionObserver(records=>{
  for(const {isIntersecting,target} of records)if(isIntersecting){onscreen.unobserve(target);deliver(target)}
@@ -55,10 +208,12 @@ for(const proto of [HTMLImageElement.prototype,HTMLMediaElement.prototype,HTMLSo
 // Only rewrite references to packaged files. Never request a remote style,
 // font, srcset candidate or background URL from inside the report.
 function inlineStyle(css,apply){
- if(/@import/i.test(css))return;
+ if(/@import/i.test(css)){warn('external');css=css.replace(/@import[^;{}]*;/gi,'')}
  const ref=/url\(\s*(['"]?)(assets\/hl-\d{5}\.[a-z0-9]+)\1\s*\)/gi;
  const base=css.replace(ref,'none');
- if(/url\s*\(/i.test(base))return;
+ if(/url\s*\(/i.test(base.replace(/url\(\s*['"]?(?:#[\w.-]+|data:font\/woff2?;base64,[a-z0-9+/=\s]+)['"]?\s*\)/gi,''))){
+  warn('external');css=css.replace(/url\([^)]*\)/gi,'none');apply(css);return;
+ }
  apply(base);
  const paths=new Set(Array.from(css.matchAll(ref),m=>m[2]));
  for(const path of paths)load(path,()=>{
@@ -85,6 +240,13 @@ async function hash(text){
  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
 }
 async function render(text,staticOnly,root=document.body){
+ if(staticOnly){
+  // Legacy pages can start halfway through a raw-text block. Never treat a
+  // trailing script, stylesheet or long binary fragment as ordinary prose.
+  const first=/<(\/?)(?:style|script)\b[^>]*>/i.exec(text);
+  if(first?.[1])text=text.slice(first.index+first[0].length);
+  text=text.replace(/^[A-Za-z0-9+/=]{2048,}[^<]*/,'');
+ }
  const t=document.createElement('template');
  t.innerHTML=text;
  const approved=!staticOnly&&t.content.querySelector('script#longData[type="application/json"]');
@@ -92,27 +254,33 @@ async function render(text,staticOnly,root=document.body){
  const interactive=candidate&&await hash(candidate.textContent)==='53ac0109c4b977d182242ee42829297920ec03edb136916ab5d0073c28e4dee6';
  const datasets=!staticOnly&&t.content.querySelector('script#payload[type="application/json"]')&&layouts.get(await hash(text));
  const ids=new Set();
+ let events=false;
  let remaining=45000;
  function append(src,parent,depth){
   if(depth>80||--remaining<0)throw Error('报告结构太复杂。');
   if(src.nodeType===Node.TEXT_NODE){parent.append(document.createTextNode(src.data));return;}
-  if(src.nodeType!==Node.ELEMENT_NODE||src.namespaceURI!=='http://www.w3.org/1999/xhtml')return;
+  if(src.nodeType!==Node.ELEMENT_NODE)return;
+  const svg=src.namespaceURI===svgNS;
+  if(!svg&&src.namespaceURI!=='http://www.w3.org/1999/xhtml')return;
   const tag=src.localName;
-  if(['script','iframe','object','embed','template','form','link','meta','base','title','noscript'].includes(tag))return;
-  const el=document.createElement(allowed.includes(tag)?tag:'div');
-  if(tag==='input'&&!['checkbox','range','radio'].includes(src.getAttribute('type')))return;
+  if(tag==='link'||['iframe','object','embed'].includes(tag)){warn('external');return}
+  if(['script','template','meta','base','noscript'].includes(tag)||(!svg&&tag==='title'))return;
+  const el=createSafe(tag,svg)||(!svg?document.createElement('div'):null);
+  if(!el)return;
+  if(tag==='input'&&!['checkbox','range','radio','number','button'].includes(src.getAttribute('type')))return;
   for(const {name,value} of src.attributes){
-   if(!attrs.has(name))continue;
+   if(!staticOnly&&name.startsWith('on')&&handled.includes(name.slice(2))){
+    if(!handlers.has(el))handlers.set(el,[]);
+    handlers.get(el).push([name.slice(2),value]);events=true;continue;
+   }
    if(name==='id'){
     if(value==='longData'||ids.has(value))continue;
     ids.add(value);
    }
-   if(['width','height'].includes(name)&&!(Number(value)>0&&Number(value)<=4096))continue;
-   if(name==='style'){inlineStyle(value,css=>el.setAttribute('style',css));continue}
-   el.setAttribute(name,value);
+   setSafe(el,name,value);
   }
   if(tag==='style'){
-   inlineStyle(src.textContent.replace(/@font-face\s*\{[^}]*\}/gi,''),css=>el.textContent=css);
+   inlineStyle(src.textContent,css=>el.textContent=css);
   }else{
    for(const child of src.childNodes)append(child,el,depth+1);
   }
@@ -120,27 +288,22 @@ async function render(text,staticOnly,root=document.body){
   if(tag==='video'||tag==='audio')el.preload='auto';
   const path=src.getAttribute('src'),poster=src.getAttribute('poster');
   const srcset=src.getAttribute('srcset');
+  if((path&&!asset.test(path))||(poster&&!asset.test(poster)))warn('external');
   if(path||poster||srcset){
    const assign=()=>{
     if(path&&asset.test(path)&&['img','video','audio','source'].includes(tag))el.src=path;
     if((tag==='img'||tag==='source')&&srcset)imageSet(el,srcset);
     if(tag==='video'&&poster)load(poster,url=>el.poster=url);
    };
-   if(quick){
-    const node=tag==='source'?parent:el,prior=delayed.get(node);
-    delayed.set(node,()=>{prior?.();assign()});
-   }else assign();
+   deferMedia(el,assign);
   }
  }
  const tree=document.createDocumentFragment();
  for(const n of t.content.childNodes)append(n,tree,0);
  root.replaceChildren(tree);
- if(quick){
-  for(const el of delayed.keys()){
-   if(inView(el))deliver(el);
-   else onscreen.observe(el);
-  }
- }
+ // Start visible media in parallel with the virtual DOM startup. Recompute
+ // geometry after the first script batch for any newly generated content.
+ if(quick)for(const el of delayed.keys())if(inView(el))deliver(el);
  if(datasets){
   document.addEventListener('click',e=>{if(e.target.closest('a'))e.preventDefault()},true);
   for(const id of datasets){
@@ -169,6 +332,22 @@ async function render(text,staticOnly,root=document.body){
   json.textContent=JSON.stringify(data);document.body.append(json);
   // CSP only admits the exact reviewed script hash. No generic report script runs.
   const script=document.createElement('script');script.textContent=candidate.textContent;document.body.append(script);
+ }else if(!staticOnly){
+  const scripts=[],json=[];
+  for(const node of t.content.querySelectorAll('script')){
+   if(node.hasAttribute('src')){warn('external');continue}
+   const type=(node.getAttribute('type')||'').toLowerCase().trim();
+   if(!type||/^(text|application)\/(java|ecma)script$/.test(type))scripts.push(node.textContent);
+   else if(type==='module')warn('interaction');
+   else if(node.id)json.push([node.id,type,node.textContent]);
+  }
+  if(events||scripts.length)try{await runGuest(scripts,json)}catch{warn('interaction')}
+ }
+ if(quick){
+  for(const el of delayed.keys()){
+   if(inView(el))deliver(el);
+   else onscreen.observe(el);
+  }
  }
 }
 window.addEventListener('message',function receive(e){
@@ -178,6 +357,7 @@ window.addEventListener('message',function receive(e){
  if(Number.isInteger(e.data?.pages)&&e.data.pages>0&&e.data.pages<=2000){
   window.removeEventListener('message',receive);
   port=e.ports[0];
+  warn('static');
   document.documentElement.style.overflowAnchor='none';
   const slots=[],visible=new Set();
   const observer=new IntersectionObserver(records=>{
@@ -224,8 +404,10 @@ window.addEventListener('message',function receive(e){
  window.removeEventListener('message',receive);
  port=e.ports[0];
  port.onmessage=({data})=>{
-  if(data.preload){onscreen.disconnect();for(const el of delayed.keys())deliver(el);return}
+  if('runtime' in data){receiveRuntime?.(data.runtime);return}
+  if(data.preload){loaded=true;onscreen.disconnect();for(const el of delayed.keys())deliver(el);return}
   const cbs=jobs.get(data.path);
+  if(data.missing){jobs.delete(data.path);return}
   if(!cbs||!(data.blob instanceof Blob))return;
   const url=URL.createObjectURL(data.blob);
   urls.set(data.path,url);jobs.delete(data.path);
@@ -240,6 +422,9 @@ window.addEventListener('message',function receive(e){
    if(!jobs.size&&!pending&&!firstImages.size)break;
    await new Promise(resolve=>setTimeout(resolve,30));
   }
+  if(document.fonts)await Promise.race([document.fonts.ready,new Promise(r=>setTimeout(r,900))]);
+  if([...document.images].some(i=>i.hasAttribute('src')&&i.complete&&!i.naturalWidth)||
+     [...document.querySelectorAll('video,audio')].some(el=>el.error))warn('media');
   preparing=false;
   // Chrome can throttle animation frames while the sandbox is covered by
   // the loading dialog. The media checks above still have to pass first.
